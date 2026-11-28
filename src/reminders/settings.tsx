@@ -45,8 +45,7 @@ export function ReminderSettings() {
       {!reminders.supported ? (
         <RowContent>
           <AppText variant="caption" muted>
-            Reminders need the installed KineVault Track app. Expo Go for Android can't schedule
-            them.
+            Reminders need the installed Kine Track app. Expo Go for Android can't schedule them.
           </AppText>
         </RowContent>
       ) : reminders.state.kind === "ready" ? (
@@ -95,7 +94,7 @@ function ReminderList({ reminders: list }: { reminders: readonly Reminder[] }) {
         <RowContent style={{ paddingBottom: 0 }}>
           {blocked && (
             <Callout
-              text="Notifications are off for KineVault Track. Turn them on in your device settings to get reminders."
+              text="Notifications are off for Kine Track. Turn them on in your device settings to get reminders."
               action="Open settings"
               onPress={() => void Linking.openSettings().catch(() => {})}
             />

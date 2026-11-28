@@ -27,7 +27,7 @@ export async function saveAccountExport(contents: string, isCurrent: () => boole
     await Sharing.shareAsync(file.uri, {
       mimeType: "application/json",
       UTI: "public.json",
-      dialogTitle: "Save your KineVault export",
+      dialogTitle: "Save your Kine Track export",
     });
   } finally {
     if (file.exists) file.delete();

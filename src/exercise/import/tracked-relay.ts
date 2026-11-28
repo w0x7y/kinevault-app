@@ -35,17 +35,17 @@ const relayTimeoutMs = 20_000;
 const notSetUp = () =>
   new WorkoutImportError(
     "unsupported",
-    "Importing from a link isn't set up for the web yet. Use the KineVault iOS or Android app.",
+    "Importing from a link isn't set up for the web yet. Use the Kine Track iOS or Android app.",
   );
 const unreachable = () =>
   new WorkoutImportError(
     "network",
-    "Importing from a link isn't available on the web right now. Check your connection and try again, or use the KineVault iOS or Android app.",
+    "Importing from a link isn't available on the web right now. Check your connection and try again, or use the Kine Track iOS or Android app.",
   );
 const relayFailure = () =>
   new WorkoutImportError(
     "network",
-    "Couldn't get this workout right now. Try again later, or use the KineVault iOS or Android app.",
+    "Couldn't get this workout right now. Try again later, or use the Kine Track iOS or Android app.",
   );
 const signedOut = () =>
   new WorkoutImportError("signed-out", "Sign in again to import a workout from a link.");

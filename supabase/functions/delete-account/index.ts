@@ -2,9 +2,8 @@ import { createClient } from "npm:@supabase/supabase-js@2.117.2";
 import { createDeleteAccountHandler } from "./handler.ts";
 
 const url = Deno.env.get("SUPABASE_URL");
-const key = Deno.env.get("SUPABASE_ANON_KEY");
 const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-if (!url || !key || !serviceKey) throw new Error("Account deletion service is not configured");
+if (!url || !serviceKey) throw new Error("Account deletion service is not configured");
 const options = {
   auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
 };
@@ -25,13 +24,13 @@ Deno.serve(
       return data === true;
     },
     async reauthenticate(email, password) {
-      // Use a per-request client: one request's password session must never
-      // replace the credentials of another request or the admin client.
-      const verifier = createClient(url, key, options);
-      const { data, error } = await verifier.auth.signInWithPassword({ email, password });
-      return error || !data.session
-        ? null
-        : { id: data.session.user.id, accessToken: data.session.access_token };
+      // Verify directly against auth.users bcrypt hash so deletion works with Auth CAPTCHA enabled.
+      const { data, error } = await admin.rpc("verify_account_deletion_password", {
+        p_email: email,
+        p_password: password,
+      });
+      if (error) throw error;
+      return typeof data === "string" && data ? { id: data, accessToken: "" } : null;
     },
     async revokeSessions(token) {
       const { error } = await admin.auth.admin.signOut(token, "global");

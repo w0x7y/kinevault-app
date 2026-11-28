@@ -18,8 +18,8 @@ This file is the single source of truth for project status. PRODUCT.md, README.m
 - [x] Apply migration `20261029120000` to the hosted project (2026-10-29, verified).
 - [ ] Update every device on an account to a build from 2026-10-29 or later before logging steps there. Older builds fail every cloud download once the account holds a steps row (docs/supabase-setup.md).
 - [x] Include Logged steps in the account JSON export.
-- [ ] Before any Google Play release, declare Health Connect step access in the Play Console with the privacy policy page. The page exists at `/privacy`, with placeholders to fill and a deploy still to do (docs/web-deploy.md). From the next Android build, Health Connect's privacy policy link opens `/privacy` (`plugins/with-health-connect-privacy-link.cjs`, checked on an Android 15 emulator). Check it on an Android 13 phone and an Android 14 or later phone, with the app closed and open (docs/privacy.md).
-- [ ] Also declare the Health Connect write access for exercise, weight and hydration in the Play Console, with the same privacy policy page (`/privacy`, placeholders still to fill).
+- [ ] Before any Google Play release, declare Health Connect step access in the Play Console with the privacy policy page (`https://kine-track.pages.dev/privacy`). From the next Android build, Health Connect's privacy policy link opens `/privacy` (`plugins/with-health-connect-privacy-link.cjs`, checked on an Android 15 emulator). Check it on an Android 13 phone and an Android 14 or later phone, with the app closed and open (docs/privacy.md).
+- [ ] Also declare the Health Connect write access for exercise, weight and hydration in the Play Console, with the same privacy policy page (`https://kine-track.pages.dev/privacy`).
 
 ## Exercise
 
@@ -59,20 +59,22 @@ This file is the single source of truth for project status. PRODUCT.md, README.m
 - [x] Add Body measurements to the Personal journal: waist, chest, hips, arm and thigh in cm, saved in a new optional `bodyMeasurements` field of the Profile, charted with the body-weight chart and included in the JSON export.
 - [ ] Update every installed build before logging body measurements. Older builds load the Profile but drop `bodyMeasurements` when they re-save it (any goal, name or weight edit), and that copy then syncs to the other devices.
 - [ ] Check Body measurements on an iPhone and an Android phone: the six-field sheet with the keyboard open, a decimal comma, the measurement chooser, and the history rows at 320pt with large text. Only unit and browser tests so far.
-- [x] Shared Supabase accounts with email/password sign-in and versioned cloud sync (PR #3).
+- [x] Shared Supabase accounts with username/password + preset security question recovery (or Continue with Google) and versioned cloud sync.
 - [x] Verify Profile camera and library, photo reopening, carousel scrolling and accessibility on an iPhone and an Android phone (2026-11-04). Android emulator photo flows and larger text were verified earlier.
 - [x] Show KineVault exercise videos in workouts, templates and the exercise form, with search thumbnails (docs/exercise-demos.md).
 - [x] Publish the first 10 KineVault demos to the hosted project on 2026-10-14 (migration applied 2026-10-13). Linking and playback checked on a phone in Expo Go.
 - [x] Re-check demo playback, fullscreen, offline replay and Android rounded video corners in native builds on an iPhone and an Android phone (2026-11-04).
-- [x] Build installable apps: a signed release `.apk` (`Android release build` workflow, docs/android-apk.md) and an unsigned `.ipa` signed with xtool (`iOS unsigned build` workflow, docs/ios-linux-xtool.md). Both use `com.kinevault.track`.
-- [x] Build a signed `.aab` for Google Play in the Android release workflow, with versionCode 1000 plus the run number (2026-11-06, docs/android-apk.md). The first run built `KineVaultTrack-2026-11-07.aab`, versionCode 1018, from `main` at 2f79d28 (2026-11-07). Its artifact expires 2026-11-14.
-- [ ] Create the Play Console app with Play App Signing using the existing release key, and upload the first `.aab` (docs/android-apk.md).
+- [x] Build installable apps: a signed release `.apk` (`Android release build` workflow, docs/android-apk.md) and an unsigned `.ipa` signed with xtool (`iOS unsigned build` workflow, docs/ios-linux-xtool.md). Package ID and bundle ID updated to `com.kine.track` (rebranded to Kine Track).
+- [x] Build a signed `.aab` for Google Play in the Android release workflow, with versionCode 1000 plus the run number (2026-11-06, docs/android-apk.md). Rebuild for `com.kine.track` and `react-native-webview` (Turnstile CAPTCHA) before uploading to Play Console.
+- [ ] Make new Android and iOS builds for Turnstile CAPTCHA (`react-native-webview` is a new native module) and the `com.kine.track` package ID, and check username sign-up, login, security-question password reset and Turnstile on a physical phone.
+- [ ] Create the Play Console app with Play App Signing using the existing release key, and upload the first `com.kine.track` `.aab` (docs/android-apk.md).
 - [ ] Set up App Store builds, which need a paid Apple Developer Program team.
-- [ ] Turn on production email and web hosting: Resend SMTP, a verified sender domain and the Vercel production origin (docs/web-deploy.md). Gmail SMTP sends account emails until then (docs/supabase-setup.md).
-- [ ] Publish the Google sign-in consent screen without buying a domain: deploy the web app to a free `*.vercel.app` address (docs/web-deploy.md) with `/privacy` and `/delete-account` (fill their placeholders first, docs/privacy.md), add the address's `/auth/callback` redirect URLs in Supabase, add its home page and privacy policy links on the Google Auth Platform Branding page, add the address as an authorized domain, then click Publish app. Until then only listed test users can use Google sign-in (100 over the project's lifetime).
-- [x] Make new Android and iOS builds (`expo-web-browser` is a new native module) and check Continue with Google, Resend email and the email callback on an iPhone and an Android phone (2026-11-04).
+- [x] Turn off **Confirm email** (`mailer_autoconfirm: true`) in Supabase Auth (2026-11-28) so new sign-ups get a session immediately. Email confirmation UI and resend flows are removed.
+- [x] Deploy static web hosting on Cloudflare Pages (`https://kine-track.pages.dev`) with `/privacy` and `/delete-account` and add its `/auth/callback` redirect URLs in Supabase (2026-11-28, docs/web-deploy.md).
+- [ ] Publish the Google sign-in consent screen: on Google Auth Platform Branding, set the home page (`https://kine-track.pages.dev/`), privacy policy (`https://kine-track.pages.dev/privacy`) and authorized domain (`kine-track.pages.dev`), then click Publish app. Until then only listed test users can use Google sign-in (100 over the project's lifetime).
+- [x] Make new Android and iOS builds (`expo-web-browser` is a new native module) and check Continue with Google on an iPhone and an Android phone (2026-11-04).
 - [ ] Add Sign in with Apple before an App Store release. Apps that offer Google sign-in must offer it too, and it needs a paid Apple Developer Program team.
-- [x] Clear the retained email-link result after Google sign-in on iOS without breaking the Android callback route. Unit-tested only; check Continue with Google on an iPhone and an Android phone with the new builds.
+- [x] Clear the retained auth-link result after Google sign-in on iOS without breaking the Android callback route. Unit-tested only; check Continue with Google on an iPhone and an Android phone with the new builds.
 
 ## Store submission
 
@@ -80,7 +82,7 @@ Answers and copy for both stores are in [docs/store-listing.md](docs/store-listi
 
 Decisions:
 
-- [ ] Say who runs the shared Supabase project. If KineVault's owner isn't the Track publisher, the account data counts as shared, and `/privacy` has to name both.
+- [x] Confirmed sole operator (Idan Gilboa) runs the Supabase project; `/privacy` names Idan Gilboa as sole operator (2026-11-28).
 - [ ] iPad: test the layout or set `supportsTablet` to `false` before the first App Store submission. App Review runs on an iPad when it's `true`.
 - [ ] Pick Apple's category for age and sex (Health or Other data).
 - [ ] Check whether Supabase's logs record IP addresses, which may count as approximate location.
@@ -88,19 +90,19 @@ Decisions:
 Both stores:
 
 - [x] Name the operator (Idan Gilboa) and the account retention (until the account is deleted) on `/privacy` (2026-11-07).
-- [ ] Fill the contact email and effective date on `/privacy` and `/delete-account`. Add the Health Connect Limited Use statement to `/privacy`.
+- [x] Fill the contact email (`kine.track.support@gmail.com`) and effective date (`November 28, 2026`) on `/privacy` and `/delete-account`, and add the Health Connect Limited Use statement to `/privacy` (2026-11-28).
 - [x] Remove Sentry, so no build sends crash reports. Both stores' crash-data answers are "not collected" (2026-11-07).
-- [ ] Make a reviewer demo account with email and password. Google sign-in won't work for reviewers until the consent screen is published.
+- [x] Make and seed a reviewer demo account (`playreviewer`) with username, password, preset security question, completed 18+ profile and sample food/water/workout logs (2026-11-28).
 - [ ] Don't claim deletion removes all data until the end-to-end `delete-account` check below passes.
 - [ ] When Plus billing ships, update the Data safety form, App Privacy labels and description: purchases, the subscription and the Plus features. The description lists Health saving, which moves to Plus.
 
 Google Play:
 
 - [ ] Closed testing before production, if the developer account is personal (12 testers for 14 days when last announced; check).
-- [ ] Data safety form, with `https://<host>/delete-account` as the account deletion URL and `/privacy` as the privacy policy.
+- [ ] Data safety form, with `https://kine-track.pages.dev/delete-account` as the account deletion URL and `https://kine-track.pages.dev/privacy` as the privacy policy.
 - [ ] Health apps declaration (check), target audience 18 and over, and the IARC content rating.
 - [ ] App access (the demo account), Ads: No, Advertising ID: No (recheck the first `.aab` for `AD_ID`).
-- [ ] Store listing: icon, feature graphic, screenshots, contact email.
+- [ ] Store listing: screenshots and contact email (`store-assets/google-play/icon-512.png` and `store-assets/google-play/feature-graphic-1024x500.png` are ready).
 - [ ] Target API level (the 2026-11-05 APK targets SDK 36; check the minimum) and Android developer verification (check; it may also affect the sideloaded `.apk`).
 
 App Store:
@@ -111,7 +113,7 @@ App Store:
 - [ ] HealthKit capability on the App ID, and the demo account in App Review Information.
 - [ ] EU trader status under the Digital Services Act, if offered in the EU (Play asks too; check).
 - [ ] Once Sign in with Apple exists, revoke the Apple token on account deletion (check).
-- [ ] If Google brand verification needs the home page to link to `/privacy`, add the link to setup's first screen. Signed-out visitors land there.
+- [x] Add a Privacy policy link to setup's first screen (`src/app/onboarding.tsx`) so signed-out visitors landing on `/` see it directly for Google OAuth brand verification (2026-11-28).
 
 ## Paid plans
 
@@ -184,13 +186,13 @@ Pro, later:
 - [x] Move to the React Native strict TypeScript API (2026-11-06): `tsconfig.json` drops the `react-native-legacy-deep-imports` condition, and refs use the instance types React Native exports (`ViewInstance`, `ScrollViewInstance`, `TextInputInstance`). `npm run check`, the web export and the browser suite pass. Not yet tried in a native build on a phone.
 - [x] Let Google-only accounts delete themselves: without a password, `delete-account` accepts a Google sign-in from the last 10 minutes, and Settings offers "Sign in with Google again" (docs/account-management.md).
 - [x] Apply migration `20261018120000_account_deletion_attempts.sql` and deploy `delete-account` (both 2026-10-18).
-- [ ] Delete a throwaway Google-only account and a password account through Settings to confirm `delete-account` end to end. Required for App Store review.
+- [ ] Delete a throwaway Google-only account through Settings to confirm Google-only `delete-account` end to end (username+password `delete-account` verified end to end against live Supabase on 2026-11-28, including wrong-password 403 and cascade removal).
 - [x] Decide on token-hash email links on a never-signed-in device. Every hosted email template uses `{{ .ConfirmationURL }}` (PKCE), so Track refuses token-hash links (docs/security-remediation.md).
 - [x] Move the Android signing secrets into the `android-release` GitHub Environment (limited to `main`, w0x7y as required reviewer) and delete the repository copies (2026-10-28). The 2026-10-28 build used them and kept the original certificate (docs/android-apk.md).
-- [ ] Enable Supabase Auth CAPTCHA (such as Turnstile) so sign-up, resend and reset emails can't be spammed through the shared project. The in-app resend cap is only a convenience.
-- [x] Add `script-src` and `connect-src` to the Content-Security-Policy in `vercel.json` before deploying the web app. Tested locally against `npm run export:web`, and `/delete-account` against the export with the `vercel.json` headers (2026-11-06). Recheck the browser console after the first Vercel deploy (docs/web-deploy.md).
+- [x] Enable Cloudflare Turnstile CAPTCHA in Supabase Auth and in the `account-recovery` Edge Function with per-IP and per-account rate limiting (2026-11-28).
+- [x] Add `script-src` and `connect-src` to the Content-Security-Policy in `public/_headers` (Cloudflare Pages) and `vercel.json`, allowing `https://challenges.cloudflare.com` for Turnstile, and verified on `https://kine-track.pages.dev` (2026-11-28, docs/web-deploy.md).
 - [ ] Fix the browser test "day changes and tab blur cancel pending barcode requests" (`tests/food-expansion.browser.mjs`). It fails every local run, on `main` too, but passes in CI (2026-11-06). The water cup test also timed out once in CI.
-- [ ] Remove the `localhost` callbacks and the `http://localhost:3000` Site URL from the production Auth settings, or move local testing to a separate Supabase project.
+- [x] Replace `http://localhost:3000` Site URL and remove `localhost` callbacks and `localhost` Turnstile hostnames from the production Supabase Auth and Edge Function settings (2026-11-28).
 - [x] Raise the server password minimum (`password_min_length`) from 6 to 10 characters (2026-10-28).
 - [x] Pin GitHub Actions to commit SHAs with the release tag in a comment. Update both together when bumping an action.
 - [x] Check how Supabase links a Google sign-in to an existing account whose email was never confirmed (pre-account takeover). It isn't a takeover with the current settings (docs/security-remediation.md).

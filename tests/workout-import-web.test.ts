@@ -14,7 +14,7 @@ const workoutId = "01a11c30-850b-765b-841b-cae702065684";
 const link = { url: `https://app.tracked.gg/v/workout/${workoutId}`, workoutId };
 const functionUrl = "https://project.supabase.test/functions/v1/tracked-workout";
 const notSetUp =
-  "Importing from a link isn't set up for the web yet. Use the KineVault iOS or Android app.";
+  "Importing from a link isn't set up for the web yet. Use the Kine Track iOS or Android app.";
 
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {

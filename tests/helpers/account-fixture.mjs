@@ -9,7 +9,8 @@ const demoMedia = {
 
 export const fixtureUserId = "11111111-1111-4111-8111-111111111111";
 export const fixtureAuthKey = "kinevault-track.auth.v1";
-export const fixtureEmail = "track-fixture@example.com";
+export const fixtureUsername = "track_fixture";
+export const fixtureEmail = `${fixtureUsername}@users.kine.track`;
 export const fixturePassword = "fixture-password-123";
 
 /** `providers` and `amr` let a test sign in as a Google-only account. */
@@ -52,13 +53,12 @@ export function sessionFor({ providers = ["email"], amr } = {}) {
  * counts as seen unless `appTour` is set, so it doesn't cover the tabs other tests use. */
 export async function installAccountFixture(
   context,
-  { signedIn = true, signupConfirmation = false, session = sessionFor(), appTour = false } = {},
+  { signedIn = true, session = sessionFor(), appTour = false } = {},
 ) {
   await context.addInitScript(await browserHistoryCodec());
   const state = {
     session,
     signedIn,
-    signupConfirmation,
     signupExisting: false,
     loginError: null,
     recoveryError: null,
@@ -71,6 +71,7 @@ export async function installAccountFixture(
     demoMediaFailure: false,
     catalogHeld: false,
     demoClipHeld: false,
+    recoveryQuestions: new Map([[fixtureUsername, { questionId: "first_pet", answer: "milo" }]]),
   };
   let documentReadGate = null;
   state.deferDocumentReads = () => {
@@ -124,17 +125,15 @@ export async function installAccountFixture(
       return json(route, state.session.user);
     }
     if (url.pathname === "/auth/v1/signup") {
-      // Auth answers an already-registered email with a stand-in user without identities.
-      if (state.signupExisting) return json(route, { ...state.session.user, identities: [] });
-      if (state.signupConfirmation)
-        return json(route, {
-          user: { ...state.session.user, identities: [{ provider: "email" }] },
-          session: null,
-        });
+      if (state.signupExisting)
+        return json(
+          route,
+          { error_code: "user_already_exists", msg: "User already registered" },
+          422,
+        );
       state.signedIn = true;
       return json(route, state.session);
     }
-    if (url.pathname === "/auth/v1/resend") return json(route, {});
     if (url.pathname === "/auth/v1/recover") {
       return state.recoveryError
         ? json(route, { code: "over_email_send_rate_limit", message: state.recoveryError }, 429)
@@ -143,6 +142,37 @@ export async function installAccountFixture(
     if (url.pathname === "/auth/v1/logout") {
       state.signedIn = false;
       return json(route, {});
+    }
+    if (url.pathname === "/functions/v1/account-recovery") {
+      if (body.action === "save") {
+        state.recoveryQuestions.set(fixtureUsername, {
+          questionId: body.questionId,
+          answer: String(body.answer ?? "")
+            .trim()
+            .toLowerCase(),
+        });
+        return json(route, { saved: true });
+      }
+      if (body.action === "question") {
+        const entry = state.recoveryQuestions.get(String(body.username ?? "").toLowerCase());
+        if (!entry)
+          return json(
+            route,
+            { error: "No username account with a security question was found." },
+            404,
+          );
+        return json(route, { questionId: entry.questionId });
+      }
+      if (body.action === "reset") {
+        const entry = state.recoveryQuestions.get(String(body.username ?? "").toLowerCase());
+        const answer = String(body.answer ?? "")
+          .trim()
+          .toLowerCase();
+        if (!entry || entry.answer !== answer)
+          return json(route, { error: "The username or security answer is incorrect." }, 403);
+        return json(route, { updated: true });
+      }
+      return json(route, { error: "Invalid request" }, 400);
     }
     if (url.pathname === "/auth/v1/verify") {
       state.signedIn = true;
@@ -448,7 +478,7 @@ export async function installAccountFixture(
 
 export async function signInFixture(page) {
   await page.getByRole("tab", { name: "Log in", exact: true }).click();
-  await page.getByLabel("Email", { exact: true }).fill(fixtureEmail);
+  await page.getByLabel("Username", { exact: true }).fill(fixtureUsername);
   await page.getByLabel("Password", { exact: true }).fill(fixturePassword);
   await page.getByRole("button", { name: "Log in", exact: true }).click();
 }

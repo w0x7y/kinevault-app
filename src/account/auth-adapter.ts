@@ -1,11 +1,26 @@
 import type { AccountAuthPort } from "./controller.ts";
 import { persistedSession, type OwnedSessionStorage } from "./owned-session-storage.ts";
+import {
+  lookupSecurityQuestion,
+  resetPasswordWithQuestion,
+  saveSecurityQuestion,
+} from "./recovery-api.ts";
+
+type RecoveryPort = Pick<
+  AccountAuthPort,
+  "saveSecurityQuestion" | "lookupSecurityQuestion" | "resetPasswordWithQuestion"
+>;
 
 /** Server deletion already revoked sessions; clearing this device needs no HTTP logout. */
 export function createAccountAuthAdapter(
-  auth: Omit<AccountAuthPort, "clearDeletedSession" | "storedSession">,
+  auth: Omit<AccountAuthPort, "clearDeletedSession" | "storedSession" | keyof RecoveryPort>,
   storage: OwnedSessionStorage,
   storageKey: string,
+  recovery: RecoveryPort = {
+    saveSecurityQuestion,
+    lookupSecurityQuestion,
+    resetPasswordWithQuestion,
+  },
 ): AccountAuthPort {
   return {
     getSession: () => auth.getSession(),
@@ -33,9 +48,11 @@ export function createAccountAuthAdapter(
     signInWithPassword: (credentials) => auth.signInWithPassword(credentials),
     signUp: (credentials) => auth.signUp(credentials),
     signInWithOAuth: (credentials) => auth.signInWithOAuth(credentials),
-    resend: (credentials) => auth.resend(credentials),
     resetPasswordForEmail: (email, options) => auth.resetPasswordForEmail(email, options),
     updateUser: (attributes) => auth.updateUser(attributes),
+    saveSecurityQuestion: recovery.saveSecurityQuestion,
+    lookupSecurityQuestion: recovery.lookupSecurityQuestion,
+    resetPasswordWithQuestion: recovery.resetPasswordWithQuestion,
     signOut: (options) => auth.signOut(options),
     exchangeCodeForSession: (code) => auth.exchangeCodeForSession(code),
     async clearDeletedSession(ownerId, isCurrent) {

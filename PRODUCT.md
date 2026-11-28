@@ -1,4 +1,4 @@
-# KineVault Track
+# Kine Track
 
 <!-- impeccable:product-schema 1 -->
 
@@ -81,8 +81,8 @@ The app is for ages 18 and up. It uses English copy and Metric or Imperial units
 ### Accounts and sync
 
 - Kine guides onboarding: welcome and goals first, then age and the other questions.
-- After the profile review, the user signs up or logs in with email and password or Continue with Google. Home needs an account.
-- Confirmation emails can be resent until three have gone to the address in an hour. Email links only complete with a sign-in code this device requested.
+- After the profile review, the user signs up or logs in with a username, password and preset security question, or Continue with Google. Home needs an account.
+- Sign-up creates the account immediately with no email confirmation. Username password resets verify the security question server-side with Cloudflare Turnstile and rate limiting. Google sign-in links only complete with a PKCE code this device requested.
 - A saved profile with an age under 18 reopens at the age question.
 - Goals, exercises, saved workouts, workout logs, food and water logs and logged steps sync to private account storage through Supabase. Pending edits survive offline restarts, and conflicting edits ask which copy to keep.
 - Data already on the device is imported once. Each account has its own local cache.

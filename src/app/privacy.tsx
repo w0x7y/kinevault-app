@@ -1,7 +1,6 @@
 import { PolicyPage, type PolicySection } from "../components/policy-page";
 import { AppText } from "../components/ui";
 
-// Bracketed text is for the operator to fill in before the policy is published (docs/privacy.md).
 const sections: PolicySection[] = [
   {
     title: "On your device",
@@ -20,8 +19,9 @@ const sections: PolicySection[] = [
   {
     title: "Your account",
     body: [
-      "You sign in with an email address and password, or with Google. Accounts are hosted on Supabase, which keeps your email address, your sign-in details and your membership plan. Other KineVault apps use the same account.",
-      "If you continue with Google, Google shares your email address and basic profile for sign-in, and the account is linked to an existing KineVault account with the same verified email.",
+      "You sign in with a username and password, or with Google. Accounts are hosted on Supabase, which keeps your username or Google sign-in details, your salted security-question answer hash (for username password resets) and your membership plan.",
+      "If you continue with Google, Google shares your email address and basic profile for sign-in.",
+      "Sign-up, sign-in and password reset use Cloudflare Turnstile to protect against automated abuse.",
       "When you're signed in, your tracking syncs to private documents in your account, so it appears on your other devices: your profile, goals, body measurements, food, water, logged steps and workouts.",
       "Photos, reminders, your phone's step count, the rest timer length and the health saving setting aren't synced.",
     ],
@@ -39,13 +39,14 @@ const sections: PolicySection[] = [
       "Saving to Apple Health or Health Connect is off until you turn it on in Settings. Then the app saves your completed workouts, body-weight entries and daily water totals there. It asks for write access only and reads nothing back.",
       "The setting and the list of records the app has saved stay on the device. They're never sent to your account or included in exports.",
       "Turning saving off or deleting your account leaves the records already saved. You can remove them in the Health app or in Health Connect.",
+      "The use of information received from Health Connect will adhere to the Health Connect Permissions policy, including the Limited Use requirements.",
     ],
   },
   {
     title: "Workout import",
     body: [
       "When you import a workout shared from Tracked, the iOS and Android app downloads the shared page straight from Tracked. It sends only the workout ID, with no cookies or account details. Tracked sees your device's network address.",
-      "On the web, your browser sends the workout ID and your sign-in token to KineVault's server. The server checks your sign-in, downloads the page from Tracked without cookies or account details, and returns it. It doesn't store or log the ID, the page or your token. Tracked sees the server's network address instead of yours.",
+      "On the web, your browser sends the workout ID and your sign-in token to Kine Track's server. The server checks your sign-in, downloads the page from Tracked without cookies or account details, and returns it. It doesn't store or log the ID, the page or your token. Tracked sees the server's network address instead of yours.",
     ],
   },
   {
@@ -64,7 +65,7 @@ const sections: PolicySection[] = [
     title: "Export and deletion",
     body: [
       "Settings → Data & account → Export account data saves your tracking, any changes that haven't synced and this device's photos as a JSON file.",
-      "Settings → Data & account → Delete account permanently deletes your KineVault account with its synced tracking and membership, and removes the account's records and photos from this device. It can't be undone. Records and photos on your other devices have to be removed on those devices, for example by clearing the app's storage or uninstalling it.",
+      "Settings → Data & account → Delete account permanently deletes your Kine Track account with its synced tracking, security question and membership, and removes the account's records and photos from this device. It can't be undone. Records and photos on your other devices have to be removed on those devices, for example by clearing the app's storage or uninstalling it.",
       { label: "How to delete your account", href: "/delete-account" },
     ],
   },
@@ -78,7 +79,7 @@ const sections: PolicySection[] = [
   {
     title: "Children",
     body: [
-      "KineVault Track is for adults. Setup asks you to confirm you're 18 or older, and the app isn't meant for children.",
+      "Kine Track is for adults. Setup asks you to confirm you're 18 or older, and the app isn't meant for children.",
     ],
   },
   {
@@ -89,7 +90,7 @@ const sections: PolicySection[] = [
   },
   {
     title: "Contact",
-    body: ["Questions or requests about your data: [Contact email]."],
+    body: ["Questions or requests about your data: kine.track.support@gmail.com."],
   },
 ];
 
@@ -102,12 +103,12 @@ export default function PrivacyPolicyScreen() {
       intro={
         <>
           <AppText variant="caption" muted>
-            Effective [Effective date]
+            Effective November 28, 2026
           </AppText>
           <AppText>
-            Idan Gilboa runs KineVault Track, a food, water, steps and workout log for iOS, Android
-            and the web. This policy explains what the app keeps on your device, what it sends to
-            your account and to other services, and how to export or delete your data.
+            Idan Gilboa runs Kine Track, a food, water, steps and workout log for iOS, Android and
+            the web. This policy explains what the app keeps on your device, what it sends to your
+            account and to other services, and how to export or delete your data.
           </AppText>
         </>
       }

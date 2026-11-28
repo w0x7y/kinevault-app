@@ -79,7 +79,7 @@ export function createDeleteAccountHandler(port: DeletionPort) {
         const verified = await port.reauthenticate(owner.email, value.password);
         if (!verified || verified.id !== owner.id)
           return reply(403, { error: "Password verification failed" });
-        await port.revokeSessions(verified.accessToken);
+        await port.revokeSessions(verified.accessToken || token);
       }
       await port.deleteUser(owner.id);
       return reply(200, { deleted: true });

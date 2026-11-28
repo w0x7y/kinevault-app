@@ -349,7 +349,7 @@ test("deleted-owner feedback survives root-provider remount and is cleared when 
     remounted.start();
     await tick();
     assert.equal(remounted.getSnapshot().user, null);
-    assert.equal(remounted.getSnapshot().notice, "Your KineVault account has been deleted.");
+    assert.equal(remounted.getSnapshot().notice, "Your Kine Track account has been deleted.");
     await sdk.auth.signInWithPassword({ email: "b@example.com", password: "password" });
     assert.equal(remounted.getSnapshot().user?.id, "b");
     assert.equal(remounted.getSnapshot().notice, null);

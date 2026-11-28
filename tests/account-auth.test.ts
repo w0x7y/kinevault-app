@@ -66,10 +66,6 @@ function harness(
       submitted++;
       return result;
     },
-    async resend() {
-      submitted++;
-      return result;
-    },
     async signInWithOAuth() {
       submitted++;
       return { data: { url: "https://auth.example/authorize" }, error: null };
@@ -81,6 +77,18 @@ function harness(
     async updateUser() {
       submitted++;
       return result;
+    },
+    async saveSecurityQuestion() {
+      submitted++;
+      return { ok: true };
+    },
+    async lookupSecurityQuestion() {
+      submitted++;
+      return { ok: true, questionId: "first_pet" };
+    },
+    async resetPasswordWithQuestion() {
+      submitted++;
+      return { ok: true };
     },
     async clearDeletedSession() {
       submitted++;
@@ -237,141 +245,47 @@ test("auth events win over a late bootstrap read", async () => {
   await Promise.resolve();
   assert.equal(h.controller.getSnapshot().user?.id, "owner");
 });
-test("email delivery owns its normalized recipient and clears with feedback", async () => {
+test("password reset notice clears with feedback and on sign-in", async () => {
   const h = harness();
-  h.setResult({ data: { session: null }, error: null });
   await ready(h);
-  assert.equal(await h.controller.signUp("  alex@example.com  ", "safe-password"), false);
-  assert.match(h.controller.getSnapshot().notice ?? "", /Check your email/);
-  assert.deepEqual(h.controller.getSnapshot().emailDelivery, {
-    kind: "confirmation",
-    email: "alex@example.com",
-    resends: 0,
-  });
+  assert.equal(await h.controller.lookupSecurityQuestion("  Alex_99  "), "first_pet");
+  assert.equal(
+    await h.controller.resetPasswordWithQuestion("  Alex_99  ", "Milo", "new-safe-password"),
+    true,
+  );
+  assert.match(h.controller.getSnapshot().notice ?? "", /password has been updated/);
   h.controller.clearFeedback();
-  assert.equal(h.controller.getSnapshot().emailDelivery, null);
-  await h.controller.requestPasswordReset("  other@example.com  ");
-  assert.deepEqual(h.controller.getSnapshot().emailDelivery, {
-    kind: "password-reset",
-    email: "other@example.com",
-  });
+  assert.equal(h.controller.getSnapshot().notice, null);
+  await h.controller.resetPasswordWithQuestion("alex_99", "Milo", "new-safe-password");
   h.emit("SIGNED_IN", session);
-  assert.equal(h.controller.getSnapshot().emailDelivery, null);
   assert.equal(h.controller.getSnapshot().notice, null);
 });
 
-test("confirmation resends keep the confirmation screen and cap emails at three an hour", async (t) => {
-  t.mock.timers.enable({ apis: ["Date"], now: 0 });
+test("signing up with a taken username or missing session reports an error", async () => {
   const h = harness();
-  h.setResult({ data: { session: null }, error: null });
   await ready(h);
-  const resent: Parameters<AccountAuthPort["resend"]>[0][] = [];
-  h.auth.resend = async (credentials) => {
-    resent.push(credentials);
-    return { error: null };
-  };
-  assert.equal(await h.controller.resendConfirmation(), false);
-  assert.equal(await h.controller.signUp(" Alex@example.com ", "safe-password"), false);
-  assert.equal(await h.controller.resendConfirmation(), true);
-  assert.deepEqual(resent[0], {
-    type: "signup",
-    email: "Alex@example.com",
-    options: { emailRedirectTo: "kinevaulttrack://auth/callback" },
+  const question = { questionId: "first_pet" as const, answer: "Milo" };
+  h.auth.signUp = async () => ({
+    data: { session: null, user: null },
+    error: { message: "User already registered", code: "user_already_exists", status: 422 },
   });
-  assert.deepEqual(h.controller.getSnapshot().emailDelivery, {
-    kind: "confirmation",
-    email: "Alex@example.com",
-    resends: 1,
-  });
-  assert.equal(await h.controller.resendConfirmation(), true);
-  t.mock.timers.tick(10 * 60 * 1000);
-  assert.equal(await h.controller.resendConfirmation(), false);
-  assert.equal(resent.length, 2);
-  assert.match(h.controller.getSnapshot().error ?? "", /limit of 3 .*Try again in 50 minutes/);
-  assert.equal(h.controller.getSnapshot().emailDelivery?.kind, "confirmation");
-  t.mock.timers.tick(50 * 60 * 1000);
-  assert.equal(await h.controller.resendConfirmation(), true);
-  assert.equal(resent.length, 3);
-});
-test("the cap's wait counts down to the send that frees a slot, even after extra sign-ups", async (t) => {
-  t.mock.timers.enable({ apis: ["Date"], now: 0 });
-  const h = harness();
-  h.setResult({ data: { session: null }, error: null });
-  await ready(h);
-  // Signing up again isn't blocked, so four emails can be on record.
-  for (let minute = 0; minute < 4; minute++) {
-    await h.controller.signUp("alex@example.com", "safe-password");
-    t.mock.timers.tick(60 * 1000);
-  }
-  assert.equal(await h.controller.resendConfirmation(), false);
-  assert.match(h.controller.getSnapshot().error ?? "", /Try again in 57 minutes/);
-});
-test("a failed resend keeps the confirmation screen and does not count toward the cap", async () => {
-  const h = harness();
-  h.setResult({ data: { session: null }, error: null });
-  await ready(h);
-  await h.controller.signUp("alex@example.com", "safe-password");
-  let calls = 0;
-  h.auth.resend = async () =>
-    ++calls === 1
-      ? { error: { message: "rate limited", code: "over_email_send_rate_limit", status: 429 } }
-      : { error: null };
-  assert.equal(await h.controller.resendConfirmation(), false);
-  assert.match(h.controller.getSnapshot().error ?? "", /Too many requests/);
-  assert.equal(h.controller.getSnapshot().emailDelivery?.kind, "confirmation");
-  assert.equal(await h.controller.resendConfirmation(), true);
-  assert.equal(await h.controller.resendConfirmation(), true);
-  assert.equal(await h.controller.resendConfirmation(), false);
-  assert.equal(calls, 3);
-});
-test("signing up with an email that already has an account says so instead of promising an email", async () => {
-  const h = harness();
-  await ready(h);
+  assert.equal(await h.controller.signUp("alex_99", "long-enough-password", question), false);
+  assert.match(h.controller.getSnapshot().error ?? "", /username is already taken/);
+  assert.equal(h.controller.getSnapshot().notice, null);
   h.auth.signUp = async () => ({
     data: { session: null, user: { ...session.user, identities: [] } },
     error: null,
   });
-  assert.equal(await h.controller.signUp("alex@example.com", "long-enough-password"), false);
-  assert.match(h.controller.getSnapshot().error ?? "", /already exists\. Log in instead/);
+  assert.equal(await h.controller.signUp("alex_99", "long-enough-password", question), false);
+  assert.match(h.controller.getSnapshot().error ?? "", /username is already taken/);
   assert.equal(h.controller.getSnapshot().notice, null);
-  assert.equal(h.controller.getSnapshot().emailDelivery, null);
-  // A new address still gets the confirmation email.
   h.auth.signUp = async () => ({
     data: { session: null, user: { ...session.user, identities: [{} as never] } },
     error: null,
   });
-  assert.equal(await h.controller.signUp("new@example.com", "long-enough-password"), false);
-  assert.equal(h.controller.getSnapshot().emailDelivery?.kind, "confirmation");
-});
-test("a resent confirmation survives a provider remount and each resend publishes a new delivery", async () => {
-  const h = harness();
-  h.setResult({ data: { session: null }, error: null });
-  await ready(h);
-  await h.controller.signUp("alex@example.com", "safe-password");
-  assert.equal(await h.controller.resendConfirmation(), true);
-  const first = h.controller.getSnapshot().emailDelivery;
-  assert.equal(await h.controller.resendConfirmation(), true);
-  assert.notEqual(
-    h.controller.getSnapshot().emailDelivery,
-    first,
-    "the screen announces each send",
-  );
-  h.controller.stop();
-  await ready(h);
-  assert.deepEqual(h.controller.getSnapshot().emailDelivery, {
-    kind: "confirmation",
-    email: "alex@example.com",
-    resends: 2,
-  });
-  // Feedback cleared while a resend is in flight stays cleared.
-  await h.controller.signUp("sam@example.com", "safe-password");
-  const sent = deferred<{ error: null }>();
-  h.auth.resend = () => sent.promise;
-  const late = h.controller.resendConfirmation();
-  h.controller.clearFeedback();
-  sent.resolve({ error: null });
-  assert.equal(await late, true);
-  assert.equal(h.controller.getSnapshot().emailDelivery, null);
+  assert.equal(await h.controller.signUp("new_user", "long-enough-password", question), false);
+  assert.match(h.controller.getSnapshot().error ?? "", /Couldn't start your account session/);
+  assert.equal(h.controller.getSnapshot().notice, null);
 });
 
 test("Google sign-in opens the provider and exchanges the returned PKCE code", async () => {
@@ -453,7 +367,7 @@ test("a link whose PKCE verifier was removed explains how to finish", async () =
     },
   });
   assert.equal(await h.controller.completeAuthLink("kinevaulttrack://auth/callback?code=c"), false);
-  assert.match(h.controller.getSnapshot().error ?? "", /log in after confirming your email/);
+  assert.match(h.controller.getSnapshot().error ?? "", /device where you requested it/);
 });
 test("Google's redirect may also reach the callback route while the browser is still open", async () => {
   const link = "kinevaulttrack://auth/callback?code=google-code";
@@ -501,22 +415,23 @@ test("recovery belongs to the current identity and does not follow an account sw
   assert.equal(h.controller.getSnapshot().recovery, false);
 });
 
-test("late reset deliveries and errors do not appear on another account", async () => {
+test("late reset errors do not appear on another account", async () => {
   const h = harness();
   await ready(h);
-  const pending = deferred<{ error: { message: string } }>();
-  h.auth.resetPasswordForEmail = () => pending.promise;
-  const reset = h.controller.requestPasswordReset("alex@example.com");
+  const pending = deferred<{ ok: false; error: string; status: number }>();
+  h.auth.resetPasswordWithQuestion = () => pending.promise;
+  const reset = h.controller.resetPasswordWithQuestion("alex_99", "Milo", "new-safe-password");
   h.emit("SIGNED_IN", session);
-  pending.resolve({ error: { message: "network" } });
+  pending.resolve({ ok: false, error: "network", status: 503 });
   assert.equal(await reset, false);
   assert.equal(h.controller.getSnapshot().error, null);
-  assert.equal(h.controller.getSnapshot().emailDelivery, null);
+  assert.equal(h.controller.getSnapshot().notice, null);
 });
 
 test("late signup and login feedback is discarded after identity replacement", async () => {
+  const question = { questionId: "first_pet" as const, answer: "Milo" };
   for (const method of ["signUp", "signIn"] as const) {
-    for (const outcome of ["confirmation", "error", "throw"] as const) {
+    for (const outcome of ["no-session", "error", "throw"] as const) {
       const h = harness();
       await ready(h);
       const pending = deferred<{
@@ -531,13 +446,15 @@ test("late signup and login feedback is discarded after identity replacement", a
           error: outcome === "error" ? { message: "offline" } : null,
         };
       };
-      const attempt = h.controller[method]("alex@example.com", "safe-password");
+      const attempt =
+        method === "signUp"
+          ? h.controller.signUp("alex_99", "safe-password", question)
+          : h.controller.signIn("alex_99", "safe-password");
       h.emit("SIGNED_IN", session);
       pending.resolve({ data: { session: null }, error: null });
       assert.equal(await attempt, false);
       assert.equal(h.controller.getSnapshot().error, null);
       assert.equal(h.controller.getSnapshot().notice, null);
-      assert.equal(h.controller.getSnapshot().emailDelivery, null);
       assert.equal(h.controller.getSnapshot().busy, false);
     }
   }
@@ -546,33 +463,31 @@ test("late signup and login feedback is discarded after identity replacement", a
 test("signup and reset validate 10 characters while login allows legacy passwords", async () => {
   const h = harness();
   await ready(h);
-  assert.equal(await h.controller.signUp("alex@example.com", "short"), false);
+  assert.equal(
+    await h.controller.signUp("alex_99", "short", { questionId: "first_pet", answer: "Milo" }),
+    false,
+  );
   assert.match(h.controller.getSnapshot().error ?? "", /10 characters/);
   assert.equal(await h.controller.updatePassword("short"), false);
+  assert.equal(await h.controller.resetPasswordWithQuestion("alex_99", "Milo", "short"), false);
   assert.equal(h.submitted, 0);
-  assert.equal(await h.controller.signIn("alex@example.com", "legacy"), true);
+  assert.equal(await h.controller.signIn("alex_99", "legacy"), true);
 });
-test("invalid email stays in the UI and never reaches the backend", async () => {
+test("invalid username stays in the UI and never reaches the backend", async () => {
   const h = harness();
   await ready(h);
-  assert.equal(await h.controller.signIn("not-email", "password"), false);
+  assert.equal(await h.controller.signIn("not@valid", "password"), false);
   assert.equal(h.submitted, 0);
-  assert.match(h.controller.getSnapshot().error ?? "", /email/);
-});
-test("password reset notice does not expose whether an account exists", async () => {
-  const h = harness();
-  await ready(h);
-  assert.equal(await h.controller.requestPasswordReset("unknown@example.com"), true);
-  assert.match(h.controller.getSnapshot().notice ?? "", /If an account exists/);
+  assert.match(h.controller.getSnapshot().error ?? "", /username/);
 });
 test("duplicate submits share one operation and leaving prevents late session publication", async () => {
   const h = harness();
   const pending = deferred<{ data: { session: Session | null }; error: null }>();
   h.auth.signInWithPassword = () => pending.promise;
   await ready(h);
-  const first = h.controller.signIn("alex@example.com", "password");
+  const first = h.controller.signIn("alex_99", "password");
   assert.equal(h.controller.getSnapshot().busy, true);
-  assert.equal(await h.controller.signIn("alex@example.com", "password"), false);
+  assert.equal(await h.controller.signIn("alex_99", "password"), false);
   h.controller.stop();
   pending.resolve({ data: { session }, error: null });
   assert.equal(await first, false);
@@ -585,7 +500,7 @@ test("stopping from busy feedback prevents the auth adapter request", async () =
   h.controller.subscribe(() => {
     if (h.controller.getSnapshot().busy) h.controller.stop();
   });
-  assert.equal(await h.controller.signIn("alex@example.com", "safe-password"), false);
+  assert.equal(await h.controller.signIn("alex_99", "safe-password"), false);
   assert.equal(h.submitted, 0);
 });
 
@@ -636,7 +551,7 @@ test("a newer same-owner recovery survives an older successful login", async () 
   h.emit("SIGNED_IN", session);
   const pending = deferred<{ data: { session: Session | null }; error: null }>();
   h.auth.signInWithPassword = () => pending.promise;
-  const login = h.controller.signIn("alex@example.com", "safe-password");
+  const login = h.controller.signIn("alex_99", "safe-password");
   h.emit("PASSWORD_RECOVERY", session);
   pending.resolve({ data: { session }, error: null });
   await login;
@@ -694,12 +609,12 @@ test("backend errors and thrown requests leave retryable feedback", async () => 
     data: { session: null },
     error: { message: "Invalid login credentials", code: "invalid_credentials" },
   });
-  assert.equal(await h.controller.signIn("alex@example.com", "password"), false);
-  assert.match(h.controller.getSnapshot().error ?? "", /email or password/);
+  assert.equal(await h.controller.signIn("alex_99", "password"), false);
+  assert.match(h.controller.getSnapshot().error ?? "", /username or password/);
   h.auth.signInWithPassword = async () => {
     throw new Error("network down");
   };
-  assert.equal(await h.controller.signIn("alex@example.com", "password"), false);
+  assert.equal(await h.controller.signIn("alex_99", "password"), false);
   assert.equal(h.controller.getSnapshot().busy, false);
   assert.match(h.controller.getSnapshot().error ?? "", /connection/);
   h.controller.clearFeedback();
@@ -713,33 +628,67 @@ test("missing configuration allows guest boot and explains blocked auth", async 
   controller.start();
   assert.equal(controller.getSnapshot().loading, false);
   assert.equal(controller.getSnapshot().configured, false);
-  assert.equal(await controller.signIn("alex@example.com", "password"), false);
+  assert.equal(await controller.signIn("alex_99", "password"), false);
   assert.match(controller.getSnapshot().error ?? "", /configured/);
 });
 
-test("signup supplies the app confirmation redirect and publishes immediate sessions", async () => {
+test("signup maps username to internal auth email, saves security question and forwards captcha", async () => {
   const h = harness();
   await ready(h);
+  let savedQuestion: unknown = null;
   h.auth.signUp = async (credentials) => {
     assert.deepEqual(credentials, {
-      email: "alex@example.com",
+      email: "alex_99@users.kine.track",
       password: "safe-password",
-      options: { emailRedirectTo: "kinevaulttrack://auth/callback" },
+      options: { captchaToken: "cf-tok-1" },
     });
     return { data: { session }, error: null };
   };
-  assert.equal(await h.controller.signUp(" alex@example.com ", "safe-password"), true);
+  h.auth.saveSecurityQuestion = async (token, questionId, answer) => {
+    savedQuestion = { token, questionId, answer };
+    return { ok: true };
+  };
+  assert.equal(
+    await h.controller.signUp(
+      " Alex_99 ",
+      "safe-password",
+      { questionId: "birth_city", answer: "  Haifa " },
+      "cf-tok-1",
+    ),
+    true,
+  );
   assert.equal(h.controller.getSnapshot().user?.id, "owner");
+  assert.deepEqual(savedQuestion, {
+    token: "access",
+    questionId: "birth_city",
+    answer: "Haifa",
+  });
 });
-test("reset requests preserve the recovery marker in the redirect", async () => {
+test("security-question lookup and reset normalize username and forward captcha", async () => {
   const h = harness();
   await ready(h);
-  h.auth.resetPasswordForEmail = async (address, options) => {
-    assert.equal(address, "alex@example.com");
-    assert.equal(options.redirectTo, "kinevaulttrack://auth/callback?flow=recovery");
-    return { error: null };
+  h.auth.lookupSecurityQuestion = async (username, captchaToken) => {
+    assert.equal(username, "alex_99");
+    assert.equal(captchaToken, "tok-q");
+    return { ok: true, questionId: "first_school" };
   };
-  assert.equal(await h.controller.requestPasswordReset(" alex@example.com "), true);
+  h.auth.resetPasswordWithQuestion = async (username, answer, password, captchaToken) => {
+    assert.equal(username, "alex_99");
+    assert.equal(answer, "Central");
+    assert.equal(password, "new-safe-password");
+    assert.equal(captchaToken, "tok-r");
+    return { ok: true };
+  };
+  assert.equal(await h.controller.lookupSecurityQuestion(" Alex_99 ", "tok-q"), "first_school");
+  assert.equal(
+    await h.controller.resetPasswordWithQuestion(
+      " Alex_99 ",
+      " Central ",
+      "new-safe-password",
+      "tok-r",
+    ),
+    true,
+  );
 });
 test("on a device that never signed in, token-hash and implicit links reach no auth call", async () => {
   const h = harness();
@@ -801,7 +750,7 @@ test("auth changes during login prevent stale results from restoring another ide
   const pending = deferred<{ data: { session: Session | null }; error: null }>();
   h.auth.signInWithPassword = () => pending.promise;
   await ready(h);
-  const attempt = h.controller.signIn("alex@example.com", "password");
+  const attempt = h.controller.signIn("alex_99", "password");
   h.emit("SIGNED_OUT", null);
   pending.resolve({ data: { session }, error: null });
   assert.equal(await attempt, false);
@@ -826,7 +775,7 @@ test("boot failure allows a new login without freezing loading", async () => {
   await ready(h);
   assert.equal(h.controller.getSnapshot().loading, false);
   assert.match(h.controller.getSnapshot().error ?? "", /restore/);
-  assert.equal(await h.controller.signIn("alex@example.com", "password"), true);
+  assert.equal(await h.controller.signIn("alex_99", "password"), true);
 });
 
 test("sanitized callback remount resumes the same in-flight recovery verification", async () => {

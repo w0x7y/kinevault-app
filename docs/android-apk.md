@@ -27,13 +27,13 @@ It also needs the Supabase variable and secret from [step 5 of the xtool runbook
 ```sh
 gh workflow run android-release-build.yml   # approve under Review deployments if asked
 gh run watch
-gh run download --name KineVaultTrack-apk --dir ~/Downloads
-gh run download --name KineVaultTrack-aab --dir ~/Downloads   # for Google Play
+gh run download --name KineTrack-apk --dir ~/Downloads
+gh run download --name KineTrack-aab --dir ~/Downloads   # for Google Play
 ```
 
-In the browser, use Actions > Android release build > Run workflow, then download the `KineVaultTrack-apk` or `KineVaultTrack-aab` artifact. Each is a zip with the file inside.
+In the browser, use Actions > Android release build > Run workflow, then download the `KineTrack-apk` or `KineTrack-aab` artifact. Each is a zip with the file inside.
 
-To name a build, run `gh workflow run android-release-build.yml -f name=2026-10-19`. The artifacts are then `KineVaultTrack-2026-10-19` and `KineVaultTrack-2026-10-19-aab`, and the files `KineVaultTrack-2026-10-19.apk` and `KineVaultTrack-2026-10-19.aab`. Names allow letters, digits, dot, dash and underscore, up to 40 characters.
+To name a build, run `gh workflow run android-release-build.yml -f name=2026-10-19`. The artifacts are then `KineTrack-2026-10-19` and `KineTrack-2026-10-19-aab`, and the files `KineTrack-2026-10-19.apk` and `KineTrack-2026-10-19.aab`. Names allow letters, digits, dot, dash and underscore, up to 40 characters.
 
 The workflow fails if the `.apk` or `.aab` isn't signed with the release key, if either lacks the Supabase URL in its bundle, or if the `.apk`'s versionCode isn't the run's. The run summary shows the versionCode and versionName. It builds for `armeabi-v7a` and `arm64-v8a` only. Artifacts expire after 7 days.
 
@@ -53,7 +53,7 @@ When Play Console sets up Play App Signing for the first upload, upload the rele
 Over USB, with USB debugging on:
 
 ```sh
-adb install -r ~/Downloads/KineVaultTrack.apk   # -r keeps the app's data
+adb install -r ~/Downloads/KineTrack.apk   # -r keeps the app's data
 ```
 
 Without a computer, send the `.apk` to the phone and open it. Allow the app you opened it from to install unknown apps. If Play Protect warns about an unknown developer, install anyway.
@@ -83,7 +83,7 @@ The outputs are `android/app/build/outputs/apk/release/app-release.apk` and `and
 
 | Symptom                                                                                                    | Fix                                                                                                                                                                                             |
 | ---------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `INSTALL_FAILED_UPDATE_INCOMPATIBLE`, or "App not installed as package conflicts with an existing package" | The phone has `com.kinevault.track` signed with another key, such as a debug build from `npx expo run:android`. Use Export account data in Settings, then uninstall and install again.          |
+| `INSTALL_FAILED_UPDATE_INCOMPATIBLE`, or "App not installed as package conflicts with an existing package" | The phone has `com.kine.track` signed with another key, such as a debug build from `npx expo run:android`. Use Export account data in Settings, then uninstall and install again. Note that builds with the older `com.kinevault.track` ID install side by side as a separate app. |
 | Workflow fails at "Check required configuration"                                                           | Set the missing secret or variable above.                                                                                                                                                       |
 | "The .apk isn't signed with the release keystore." or "The .aab isn't signed with the release keystore."   | The two key secrets don't match. Set both again from the files.                                                                                                                                 |
 | `:app:packageRelease` fails with `OutOfMemoryError: Metaspace`                                             | `android/` was generated without `plugins/with-gradle-memory.cjs`, which raises Gradle's heap and metaspace. Run the prebuild command again, then build.                                        |

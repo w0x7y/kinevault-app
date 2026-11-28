@@ -4,9 +4,9 @@ import test from "node:test";
 import { launchBrowser } from "./helpers/browser.mjs";
 import {
   fixtureAuthKey,
-  fixtureEmail,
   fixturePassword,
   fixtureUserId,
+  fixtureUsername,
   installAccountFixture,
   sessionFor,
 } from "./helpers/account-fixture.mjs";
@@ -169,7 +169,7 @@ async function open(t, fixture = {}, statuses = [403, 200]) {
   await page.reload();
   await page.getByRole("heading", { name: "Your account", exact: true }).waitFor();
   await page.getByText("All changes saved to your account.", { exact: true }).waitFor();
-  await page.getByText(fixtureEmail, { exact: true }).waitFor();
+  await page.getByText(fixtureUsername, { exact: true }).waitFor();
   return { page, account, deletion, deletionRequests };
 }
 
@@ -338,7 +338,7 @@ test("Settings gates deletion, clears submitted passwords, preserves failed data
     false,
   );
   await page
-    .getByText("Your KineVault account has been deleted.", { exact: true })
+    .getByText("Your Kine Track account has been deleted.", { exact: true })
     .waitFor()
     .catch(async (error) => {
       throw new Error(

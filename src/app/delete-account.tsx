@@ -3,7 +3,6 @@ import { AppButton } from "../components/button";
 import { PolicyPage, type PolicySection } from "../components/policy-page";
 import { AppText } from "../components/ui";
 
-// Bracketed text is for the operator to fill in before the page is published (docs/privacy.md).
 const sections: PolicySection[] = [
   {
     title: "In the app",
@@ -26,11 +25,11 @@ const sections: PolicySection[] = [
     title: "What's deleted",
     body: [
       [
-        "Your KineVault account: your email address, sign-in details and membership",
+        "Your Kine Track account: your username or Google sign-in details, security question and membership",
         "The tracking synced to your account: profile, goals, body measurements, food, water, logged steps and workouts",
         "The account's records and photos on the device you delete it from",
       ],
-      "Other KineVault apps use the same account, so you can't sign in to them with it afterwards. Deletion can't be undone.",
+      "Deletion can't be undone.",
     ],
   },
   {
@@ -51,7 +50,7 @@ const sections: PolicySection[] = [
   {
     title: "If you can't sign in",
     body: [
-      "Choose Forgot password? on the sign-in screen to reset your password. If you still can't sign in, email [Contact email] with the address you sign in with and ask for your account to be deleted.",
+      "Choose Forgot password? on the sign-in screen to reset your password with your security question. If you still can't sign in, email kine.track.support@gmail.com with your username or Google email and ask for your account to be deleted.",
     ],
   },
 ];
@@ -66,8 +65,8 @@ export default function DeleteAccountScreen() {
       intro={
         <>
           <AppText>
-            You can delete your KineVault Track account and the data synced to it yourself, in the
-            iOS or Android app or on this website.
+            You can delete your Kine Track account and the data synced to it yourself, in the iOS or
+            Android app or on this website.
           </AppText>
           {user ? (
             <AppButton label="Open Settings" tone="primary" icon="gear" href="/settings" />

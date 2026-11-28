@@ -126,7 +126,7 @@ function OnboardingFlow({
     if (showAccount) return;
     scroll.current?.scrollTo({ y: 0, animated: false });
     if (Platform.OS === "web") {
-      document.title = `${editing ? "Edit profile" : "Meet Kine"} · KineVault Track`;
+      document.title = `${editing ? "Edit profile" : "Meet Kine"} · Kine Track`;
       const heading = document.getElementById("onboarding-title");
       if (heading) {
         heading.tabIndex = -1;
@@ -267,9 +267,17 @@ function OnboardingFlow({
             <AppButton label="I already have an account" onPress={() => router.push("/account")} />
           )}
           {welcome && !user && (
-            <AppText variant="caption" muted style={{ textAlign: "center" }}>
-              Your answers are saved to your account after you sign in. You can edit them anytime.
-            </AppText>
+            <View style={{ alignItems: "center", gap: spacing.xs }}>
+              <AppText variant="caption" muted style={{ textAlign: "center" }}>
+                Your answers are saved to your account after you sign in. You can edit them anytime.
+              </AppText>
+              <AppButton
+                tone="link"
+                size="compact"
+                label="Privacy policy"
+                onPress={() => router.push("/privacy")}
+              />
+            </View>
           )}
         </View>
       </KeyboardAvoidingView>

@@ -3,3 +3,6 @@ verify_jwt = true
 
 [functions.tracked-workout]
 verify_jwt = true
+
+[functions.account-recovery]
+verify_jwt = false

@@ -24,7 +24,7 @@ export const workoutImportSources: readonly WorkoutImportSource[] = [
     placeholder: "https://app.tracked.gg/v/workout/…",
     unavailable: linkImportAvailable
       ? null
-      : "Importing from a link works in the KineVault iOS and Android app.",
+      : "Importing from a link works in the Kine Track iOS and Android app.",
     async load(text, signal) {
       const link = readTrackedLink(text);
       if (!link)

@@ -1,6 +1,6 @@
 # Supabase setup
 
-Track and KineVault share accounts in Supabase project `kkywpvkckxniriatelta`. Users sign in with email and password, or with Google. Onboarding answers stay on the device until sign-in. Credentials live in Supabase Auth, never in tracking documents.
+Kine Track and KineVault share Supabase project `kkywpvkckxniriatelta`. Users sign in with a username, password and preset security question (stored under synthetic `<username>@users.kine.track` Auth records with `mailer_autoconfirm: true`), or with Google. Onboarding answers stay on the device until sign-in. Credentials live in Supabase Auth and `private.account_recovery`, never in tracking documents.
 
 ## App config
 
@@ -9,6 +9,8 @@ Create `.env.local` (Git ignores it):
 ```dotenv
 EXPO_PUBLIC_SUPABASE_URL=https://kkywpvkckxniriatelta.supabase.co
 EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY=<project publishable key>
+EXPO_PUBLIC_TURNSTILE_SITE_KEY=0x4AAAAAAGXHy2K9_fJIpIKs
+EXPO_PUBLIC_TURNSTILE_ORIGIN=https://kine-track.pages.dev
 ```
 
 The key is on the project's API Keys page. Restart Expo after editing. Builds need the same values in their build environment. Without them, account features show as unavailable.
@@ -41,6 +43,8 @@ These values ship inside the app. Never put a service-role key, secret key, data
 | `20261013120000_exercise_demo_catalog.sql`       | Public `catalog_exercises` table and `exercise-demos` bucket | 2026-10-13, see [exercise demos](exercise-demos.md)                   |
 | `20261018120000_account_deletion_attempts.sql`   | Per-account attempt limit for `delete-account`               | 2026-10-18, and recorded in the migration history                     |
 | `20261029120000_track_documents_steps_log.sql`   | The Logged steps key                                         | 2026-10-29                                                            |
+| `20261128120000_username_security_recovery.sql`       | `private.account_recovery` and reset rate-limit RPCs         | 2026-11-28, and recorded in the migration history                     |
+| `20261128140000_verify_account_deletion_password.sql` | Server-side bcrypt verification for `delete-account`         | 2026-11-28, and recorded in the migration history                     |
 
 Don't run `supabase db push`. It would also apply the history partitions migration.
 
@@ -123,10 +127,11 @@ commit;"
 
 ## Edge Functions
 
-| Function          | Does                                               | Status                                                                                             |
-| ----------------- | -------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| `delete-account`  | Deletes the signed-in account                      | Deployed with `verify_jwt = true`. See [account management](account-management.md#server-rollout). |
-| `tracked-workout` | Fetches Tracked share pages for the web app import | Deployed with `verify_jwt = true`                                                                  |
+| Function           | Does                                                             | Status                                                                                             |
+| ------------------ | ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `delete-account`   | Deletes the signed-in account                                    | Deployed with `verify_jwt = true`. See [account management](account-management.md#server-rollout). |
+| `tracked-workout`  | Fetches Tracked share pages for the web app import               | Deployed with `verify_jwt = true`                                                                  |
+| `account-recovery` | Saves security questions and runs Turnstile-gated password reset | Deployed with `verify_jwt = false` (`save` verifies caller JWT inside the handler)                 |
 
 Keep `verify_jwt = true` from `supabase/config.toml`. `tracked-workout` needs no secrets or service-role key. It uses the platform's `SUPABASE_URL` and `SUPABASE_ANON_KEY` only to check the caller's session. Deploy from `Application/`:
 
@@ -172,39 +177,38 @@ Account emails go through Gmail SMTP (`smtp.gmail.com`, sender `kinevault.track@
 
 The script replaces Gmail SMTP with Resend, appends redirect URLs without touching the Site URL or existing redirects, and sets the password minimum to at least 10 characters. It hasn't been run. The password minimum is already 10.
 
-- Keep email confirmation on.
+- Turn **Confirm email** off in Supabase Auth (Authentication → Sign In / Providers → Email) so `signUp` returns a session immediately; Track has no email confirmation flow. Note the Google sign-in linking caveat in [security remediation](security-remediation.md#google-sign-in-to-a-never-confirmed-email-account).
 - Store SMTP credentials only in the Supabase dashboard ([custom SMTP](https://supabase.com/docs/guides/auth/auth-smtp)).
-- Keep `{{ .ConfirmationURL }}` in the confirmation and reset templates. A hardcoded link to the KineVault website sends Track users to the wrong app.
+- Keep `{{ .ConfirmationURL }}` in the reset template. A hardcoded link to the KineVault website sends Track users to the wrong app.
 - The app accepts only PKCE codes. It refuses token-hash links and links with session tokens; see [security remediation](security-remediation.md#token-hash-email-links-on-a-guest-device).
-- Before release, open real confirmation and reset emails in the installed app and the deployed web app. A successful send request doesn't prove delivery.
+- Before release, open a real password reset email in the installed app and the deployed web app. A successful send request doesn't prove delivery.
 
-### Redirect URLs
+### Redirect URLs and CAPTCHA
 
-Add these to Auth's redirect allowlist. Don't replace the shared Site URL or existing redirects ([redirect URLs](https://supabase.com/docs/guides/auth/redirect-urls)). The native and localhost ones are already there.
+Production Supabase Auth settings use:
+
+- Site URL: `https://kine-track.pages.dev`
+- `mailer_autoconfirm: true` (no email confirmation)
+- `security_captcha_enabled: true` with `security_captcha_provider: "turnstile"`
+- `password_min_length: 10`
+- Redirect URLs:
 
 ```text
 kinevaulttrack://auth/callback
 kinevaulttrack://auth/callback?flow=recovery
-https://YOUR-TRACK-WEB-HOST/auth/callback
-https://YOUR-TRACK-WEB-HOST/auth/callback?flow=recovery
-http://localhost:8081/auth/callback
-http://localhost:8081/auth/callback?flow=recovery
+https://kine-track.pages.dev/auth/callback
+https://kine-track.pages.dev/auth/callback?flow=recovery
 ```
 
-Match the localhost port to the running Expo server. Expo Go uses `exp://YOUR-DEV-HOST:PORT/--/auth/callback` and its `?flow=recovery` variant. Add those only for hosts you use. Recovery opens `/auth/reset-password`.
+`account-recovery` uses Edge Function secrets `TURNSTILE_SECRET` and `TURNSTILE_HOSTNAMES=kine-track.pages.dev`.
 
 ## Web hosting
 
-The web app goes on Vercel. `vercel.json` defines the build and routes. It isn't deployed yet. [Web deploy](web-deploy.md) has the full steps.
+The web app is hosted on Cloudflare Pages at `https://kine-track.pages.dev`. `public/_headers` (copied into `dist/_headers`) sets the security headers and Content-Security-Policy (with matching headers in `vercel.json`). [Web deploy](web-deploy.md) has the full steps.
 
-1. Create the Vercel project from `Application/`.
-2. Add `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`.
-3. Use the production origin for the web callback URLs above.
-
-`vercel.json` also sets a Content-Security-Policy:
-
-- `script-src` allows same-origin scripts and Expo Router's inline script by SHA-256 hash. `tests/web-headers.test.ts` fails if an Expo Router upgrade changes that script.
-- `connect-src` allows the Supabase project and Open Food Facts.
+- `script-src` allows same-origin scripts, Expo Router's inline hydration script by SHA-256 hash, and `https://challenges.cloudflare.com`. `tests/web-headers.test.ts` fails if an Expo Router upgrade changes that script.
+- `connect-src` allows the Supabase project, Open Food Facts and `https://challenges.cloudflare.com`.
+- `frame-src` allows `https://challenges.cloudflare.com` for Cloudflare Turnstile.
 
 ## Google sign-in
 

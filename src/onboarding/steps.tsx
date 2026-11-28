@@ -27,7 +27,7 @@ export const stepCopy: Record<Step, { title: string; message: string }> = {
   },
   age: {
     title: "Let's check your age",
-    message: "KineVault is for ages 18 and up. This helps us set up the right options for you.",
+    message: "Kine Track is for ages 18 and up. This helps us set up the right options for you.",
   },
   body: {
     title: "A little about you",

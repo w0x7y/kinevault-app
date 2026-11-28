@@ -170,7 +170,7 @@ function ShareCard({
             color: colors.primary,
           }}
         >
-          KineVault Track
+          Kine Track
         </AppText>
       </View>
     </LightTheme>

@@ -73,7 +73,7 @@ export function DocumentTitle({ title }: { title: string }) {
   if (Platform.OS !== "web") return null;
   return (
     <Head>
-      <title>{`${title} · KineVault Track`}</title>
+      <title>{`${title} · Kine Track`}</title>
     </Head>
   );
 }

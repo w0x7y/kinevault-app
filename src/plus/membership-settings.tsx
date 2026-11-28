@@ -39,7 +39,7 @@ export function MembershipSettings() {
       {member ? (
         <SettingsInfoRow
           icon="wand-magic-sparkles"
-          title={member.plan === "pro" ? "KineVault Pro" : "KineVault Plus"}
+          title={member.plan === "pro" ? "Kine Track Pro" : "Kine Track Plus"}
           description={
             member.status === "trialing"
               ? `Free trial. Then renews through the ${store.name}.`
@@ -51,7 +51,7 @@ export function MembershipSettings() {
       ) : (
         <SettingsButtonRow
           icon="wand-magic-sparkles"
-          title="Get KineVault Plus"
+          title="Get Kine Track Plus"
           description={`Long-range trends, detailed nutrients and every demo. ${plusPrices.trialDays} days free.`}
           chevron
           onPress={() => paywall.open("settings")}

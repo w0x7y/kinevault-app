@@ -1,8 +1,8 @@
 # Store listing
 
-Answers and copy for submitting KineVault Track (`com.kinevault.track`) to Google Play and the App Store, written on 2026-11-06 from the code on `main` at `098cb47`. Each answer names the file it comes from. Store rules that this repo can't prove are marked **check current Play policy** or **check current App Store policy**: confirm them in the console before submitting.
+Answers and copy for submitting Kine Track (`com.kine.track`) to Google Play and the App Store, updated on 2026-11-28. Each answer names the file it comes from. Store rules that this repo can't prove are marked **check current Play policy** or **check current App Store policy**: confirm them in the console before submitting.
 
-Read [privacy](privacy.md) and the `/privacy` page ([`src/app/privacy.tsx`](../src/app/privacy.tsx)) first. The store answers have to match the published policy, and that page still has placeholders.
+Read [privacy](privacy.md) and the `/privacy` page ([`src/app/privacy.tsx`](../src/app/privacy.tsx)) first. The published policy is live at `https://kine-track.pages.dev/privacy` and `/delete-account` is live at `https://kine-track.pages.dev/delete-account`.
 
 ## What the app sends off the device
 
@@ -10,8 +10,9 @@ Every form below follows from this table. Data that never leaves the device isn'
 
 | Data                                                                                                                                        | Where it goes                                                                                                     | Source                                                                                                                                                              |
 | ------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Email address, password (Supabase stores a hash), account ID                                                                                | Supabase Auth, in the project shared with KineVault                                                               | [`src/app/privacy.tsx`](../src/app/privacy.tsx) "Your account", [account management](account-management.md)                                                         |
-| Google identity (email and basic profile) for Continue with Google                                                                          | Google, then Supabase Auth                                                                                        | [`src/app/privacy.tsx`](../src/app/privacy.tsx), [`src/account/controller.ts`](../src/account/controller.ts) `signInWithGoogle`                                     |
+| Username, password (Supabase stores a hash), preset security question and salted answer hash, account ID                                    | Supabase Auth and `private.account_recovery` (sole operator: Idan Gilboa)                                         | [`src/app/privacy.tsx`](../src/app/privacy.tsx) "Your account", [`src/account/username.ts`](../src/account/username.ts), [`src/account/recovery-api.ts`](../src/account/recovery-api.ts) |
+| Google identity (email and basic profile) for optional Continue with Google                                                                 | Google, then Supabase Auth                                                                                        | [`src/app/privacy.tsx`](../src/app/privacy.tsx), [`src/account/controller.ts`](../src/account/controller.ts) `signInWithGoogle`                                     |
+| Security verification challenge token (sign-up, login, password reset)                                                                      | Cloudflare Turnstile (`challenges.cloudflare.com`) for anti-bot verification                                      | [`src/account/turnstile.tsx`](../src/account/turnstile.tsx), [`supabase/functions/account-recovery/handler.ts`](../supabase/functions/account-recovery/handler.ts) |
 | Profile: optional first name or nickname, goal, age, sex (only for the calorie estimate), height, weight, activity, calorie and macro goals | Supabase `track_documents`                                                                                        | [`src/profile/answers.ts`](../src/profile/answers.ts) `emptyAnswers`, [`src/account/tracking-documents.ts`](../src/account/tracking-documents.ts)                   |
 | Body-weight history and body measurements                                                                                                   | Supabase, inside the Profile document                                                                             | [PRODUCT.md](../PRODUCT.md) Profile, [`src/app/privacy.tsx`](../src/app/privacy.tsx)                                                                                |
 | Food log, custom foods and meals, saved barcode imports, water log, water goal                                                              | Supabase                                                                                                          | [`src/account/tracking-documents.ts`](../src/account/tracking-documents.ts)                                                                                         |
@@ -39,7 +40,7 @@ Overview answers:
 | -------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Does the app collect or share any required user data?    | Yes                                                                                                                                                                                                                                                                     |
 | Is all user data encrypted in transit?                   | Yes. Every endpoint above is HTTPS                                                                                                                                                                                                                                      |
-| Do you provide a way for users to request data deletion? | Yes. In the app: Settings → Data & account → Delete account ([`src/account/settings-panel.tsx`](../src/account/settings-panel.tsx)). On the web: `https://<production origin>/delete-account`, which another branch is adding. The production origin isn't deployed yet |
+| Do you provide a way for users to request data deletion? | Yes. In the app: Settings -> Data & account -> Delete account ([`src/account/settings-panel.tsx`](../src/account/settings-panel.tsx)). On the web: `https://kine-track.pages.dev/delete-account` |
 
 Per data type. "Shared" means sent to a third party other than a service provider; Supabase processes data for the app as a service provider (**check current Play policy** for the service-provider and user-initiated exemptions).
 
@@ -47,8 +48,8 @@ Per data type. "Shared" means sent to a third party other than a service provide
 | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------ | ---------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
 | Location (approximate, precise)                            | No. See the Supabase IP question below                                                                                                                                                     | No     | –                                                                                                                                        | –                                                         |
 | Personal info: Name                                        | Yes. The optional name in setup. Supabase Auth also keeps the Google profile it receives, name included, in the user's metadata (Supabase behavior, not in this repo; check the dashboard) | No     | Optional                                                                                                                                 | App functionality (the Home greeting), Account management |
-| Personal info: Email address                               | Yes                                                                                                                                                                                        | No     | Required. Home needs an account ([PRODUCT.md](../PRODUCT.md) Accounts and sync)                                                          | Account management, App functionality                     |
-| Personal info: User IDs                                    | Yes. The Supabase account ID                                                                                                                                                               | No     | Required                                                                                                                                 | Account management, App functionality                     |
+| Personal info: Email address                               | Yes (only when the user chooses Continue with Google; username accounts do not collect a personal email)                                                                   | No     | Optional                                                                                                                                 | Account management, App functionality                     |
+| Personal info: User IDs                                    | Yes. The username and Supabase account ID                                                                                                                                  | No     | Required                                                                                                                                 | Account management, App functionality                     |
 | Personal info: Other info                                  | Yes. Age and sex                                                                                                                                                                           | No     | Age is required (setup only finishes with an age of 18 to 100, [`src/profile/calories.ts`](../src/profile/calories.ts)). Sex is optional | App functionality (the age rule and the calorie estimate) |
 | Personal info: address, phone, race, beliefs, orientation  | No                                                                                                                                                                                         | No     | –                                                                                                                                        | –                                                         |
 | Financial info                                             | No. No purchases exist. Revisit when store billing ships                                                                                                                                   | No     | –                                                                                                                                        | –                                                         |
@@ -73,8 +74,8 @@ What deletion removes, for the deletion section and the `/delete-account` page (
 
 Uncertain, for the owner:
 
-- **Supabase request logs.** Supabase's own Auth and API logs may record request IP addresses. Check the project's log settings and retention, then decide whether that counts as approximate location.
-- **Shared KineVault account.** Accounts live in the Supabase project shared with KineVault, whose repository has a different GitHub owner ([README.md](../README.md)). If KineVault is run by a different person or company than Track, the email, account ID and membership count as shared with that developer, and the policy's opening paragraph has to say who runs what.
+- **Supabase request logs and Turnstile.** Supabase's own Auth and API logs and Cloudflare Turnstile anti-bot checks process request IP addresses for security and fraud prevention. Check whether that counts as approximate location or fraud-prevention telemetry under current Play Data safety rules.
+- **Sole operator.** Idan Gilboa operates the app and its Supabase project as sole operator, stated on `/privacy`.
 - **Deletion scope.** [Account management](account-management.md) says to audit every app's data tied to the shared account, including Storage objects, before claiming deletion removes it, and TODO.md still has the end-to-end deletion check open. Don't say "all data is deleted" until both are done.
 - **Optional versus required for health and fitness data.** Users choose what to log, so the table says optional. If Google's definition treats the app's core logging as required, change it.
 
@@ -84,36 +85,34 @@ The release APK (2026-11-05, target SDK 36) declares exactly these four Health C
 
 **`android.permission.health.READ_STEPS`**
 
-> KineVault Track reads the user's step count to show the day's total on the Home screen's Steps tile, added to any steps the user logs by hand. The user grants access by tapping Connect phone steps in the Steps sheet. The app reads only the step total for the selected day while it is open. It does not store, sync or upload the count, and reads no other Health Connect data.
+> Kine Track reads the user's step count to show the day's total on the Home screen's Steps tile, added to any steps the user logs by hand. The user grants access by tapping Connect phone steps in the Steps sheet. The app reads only the step total for the selected day while it is open. It does not store, sync or upload the count, and reads no other Health Connect data.
 
 Source: [`src/steps/device-steps.android.ts`](../src/steps/device-steps.android.ts), [`src/steps/summary.ts`](../src/steps/summary.ts), [privacy](privacy.md) Steps.
 
 **`android.permission.health.WRITE_EXERCISE`**
 
-> When the user turns on Settings → Health → Save to Health Connect, KineVault Track saves each completed workout that has a duration as an exercise session with its name, start and end time, and a strength or other activity type. Editing or deleting the workout in the app updates or removes the session the app wrote. The app never reads exercise data from Health Connect.
+> When the user turns on Settings -> Health -> Save to Health Connect, Kine Track saves each completed workout that has a duration as an exercise session with its name, start and end time, and a strength or other activity type. Editing or deleting the workout in the app updates or removes the session the app wrote. The app never reads exercise data from Health Connect.
 
 Source: [`src/health/device-health.android.ts`](../src/health/device-health.android.ts), [PRODUCT.md](../PRODUCT.md) Settings and reminders.
 
 **`android.permission.health.WRITE_WEIGHT`**
 
-> When Save to Health Connect is on, KineVault Track saves the body-weight entries the user logs in the Personal journal as weight records. Editing or deleting an entry updates or removes the record the app wrote. The app never reads weight data from Health Connect.
+> When Save to Health Connect is on, Kine Track saves the body-weight entries the user logs in the Personal journal as weight records. Editing or deleting an entry updates or removes the record the app wrote. The app never reads weight data from Health Connect.
 
 Source: [`src/health/device-health.android.ts`](../src/health/device-health.android.ts).
 
 **`android.permission.health.WRITE_HYDRATION`**
 
-> When Save to Health Connect is on, KineVault Track saves each day's water total, including drinks logged on the Food tab, as one hydration record for that day, and replaces it when the total changes. The app never reads hydration data from Health Connect.
+> When Save to Health Connect is on, Kine Track saves each day's water total, including drinks logged on the Food tab, as one hydration record for that day, and replaces it when the total changes. The app never reads hydration data from Health Connect.
 
 Source: [`src/health/device-health.android.ts`](../src/health/device-health.android.ts), [PRODUCT.md](../PRODUCT.md) Home.
 
 What the privacy policy has to state for Health Connect (**check current Play policy** for the exact list):
 
-- Which data types the app reads (steps) and writes (exercise sessions, weight, hydration), and why. The `/privacy` page already covers this in its Steps and "Apple Health and Health Connect" sections.
-- That read step data isn't stored, synced, shared or uploaded. Already covered.
-- A Limited Use statement. Google has asked for wording close to "The use of information received from Health Connect will adhere to the Health Connect Permissions policy, including the Limited Use requirements." The page doesn't have one yet; copy the current wording from the policy.
-- A public URL. `/privacy` isn't deployed, and Health Connect's privacy policy link opens the app's start screen instead of `/privacy` ([privacy](privacy.md), Before publishing). TODO.md already tracks the routing fix.
-
-The `/privacy` page still has placeholders: `[Effective date]` and `[Contact email]`. Google rejects a policy with placeholders, so fill them before any Health Connect declaration.
+- Which data types the app reads (steps) and writes (exercise sessions, weight, hydration), and why. Covered on `https://kine-track.pages.dev/privacy`.
+- That read step data isn't stored, synced, shared or uploaded. Covered.
+- Limited Use statement. Covered on `https://kine-track.pages.dev/privacy`.
+- Public URL: `https://kine-track.pages.dev/privacy` (live, effective date `November 28, 2026`, contact `kine.track.support@gmail.com`).
 
 ## 3. App Store Connect App Privacy
 
@@ -175,9 +174,9 @@ The store rating describes content; the audience is a separate answer. Content t
 
 App name (App Store 30 characters, Play 30 characters, **check current limits**):
 
-- `KineVault Track` (15)
-- `KineVault Track: Food & Gym` (27)
-- `KineVault Track: Calorie Log` (28)
+- `Kine Track` (10)
+- `Kine Track: Food & Gym` (22)
+- `Kine Track: Calorie Log` (23)
 
 App Store subtitle (30 characters):
 
@@ -196,7 +195,7 @@ Play short description (80 characters):
 About 2,430 characters, under both stores' 4,000. It describes what every user has today without mentioning Plus. Health saving is in it because HealthKit and Health Connect apps should say what they do with health data, but it's planned for Plus ([TODO.md](../TODO.md)), so rewrite that line when Plus launches.
 
 ```text
-KineVault Track is a log for your food, water, steps and workouts. Kine, a small blue creature, walks you through setup and greets you on Home.
+Kine Track is a log for your food, water, steps and workouts. Kine, a small blue creature, walks you through setup and greets you on Home.
 
 HOME
 • Calories left for the day, with carbs, protein and fat.
@@ -234,12 +233,12 @@ SETTINGS
 • Export your data as a JSON file, or delete your account.
 
 YOUR DATA
-• Sign in with email and password or with Google. Your tracking syncs to your other devices.
+• Sign in with a username and password (protected by a security question for resets) or with Google. Your tracking syncs to your other devices.
 • Logging works offline and syncs when you're back online.
 • Photos and your phone's step count stay on your device.
 • No ads.
 
-KineVault Track is for adults 18 and over. The calorie estimate is meant for adults who aren't pregnant or breastfeeding and aren't following a prescribed nutrition plan.
+Kine Track is for adults 18 and over. The calorie estimate is meant for adults who aren't pregnant or breastfeeding and aren't following a prescribed nutrition plan.
 ```
 
 Claims and their sources: [PRODUCT.md](../PRODUCT.md) for features and counts, [privacy](privacy.md) for data handling, [`src/onboarding/body-question.tsx`](../src/onboarding/body-question.tsx) for the estimate's limits. Share workout is phones only, which is fine for both stores.
@@ -291,24 +290,24 @@ The app is portrait only ([`app.json`](../app.json) `orientation`).
 
 ### What a reviewer needs
 
-Both stores need a working demo account because Home needs an account. Use an email and password account: Google sign-in only works for listed test users until the consent screen is published ([TODO.md](../TODO.md)), and a Google-only account can't be deleted without signing in with Google again. Confirm the email, finish setup on the account with an age of 18 or more, and log some sample food, water and a workout before submitting.
+Both stores need a working demo account because Home needs an account. A seeded reviewer account (`playreviewer`) is set up with an age of 18+, completed profile, and sample food, water and workout records.
 
-Paste into App Store Connect → App Review Information, and Play Console → App content → App access:
+Paste into Play Console -> App content -> App access (and App Store Connect -> App Review Information later):
 
 ```text
 Demo account
-Email: [demo email]
-Password: [demo password]
+Username: playreviewer
+Password: KineTrackDemo2026!
 
-Signing in: on the first screen, tap "I already have an account", choose Log in, and enter the account above. The account's setup is complete, so the app opens on Home.
+Signing in: on the first screen, tap "I already have an account", choose Log in, enter the username and password above, complete the security check, and tap Log in. The account's setup is complete, so the app opens on Home.
 
 Steps: on Home, tap the Steps tile, then Connect phone steps. iOS asks for Motion & Fitness access. Android asks for Health Connect step access (on Android 8 to 13, Get Health Connect opens its install page first). The phone's count shows on the tile and is never uploaded.
 
-Saving to Apple Health or Health Connect: Settings → Health → Save to Apple Health (iOS) or Save to Health Connect (Android). The system asks for write access to workouts, body weight and water. Finished workouts with a duration, body-weight entries (Profile) and each day's water total then appear in the Health app or Health Connect. The app asks for write access only and reads no health data.
+Saving to Apple Health or Health Connect: Settings -> Health -> Save to Apple Health (iOS) or Save to Health Connect (Android). The system asks for write access to workouts, body weight and water. Finished workouts with a duration, body-weight entries (Profile) and each day's water total then appear in the Health app or Health Connect. The app asks for write access only and reads no health data.
 
-Barcode scanning: Food → Scan barcode. The camera is used only for barcodes and for profile and progress photos.
+Barcode scanning: Food -> Scan barcode. The camera is used only for barcodes and for profile and progress photos.
 
-Account deletion: Settings → Data & account → Delete account. Enter the account password and type DELETE. This permanently deletes the account. Please create a new account from the sign-in screen (Sign up) if you want to test deletion, so the demo account keeps working for other reviewers. Web deletion page: https://[production origin]/delete-account
+Account deletion: Settings -> Data & account -> Delete account. Enter the account password and type DELETE. This permanently deletes the account. Please create a new account from the sign-in screen (Sign up) if you want to test deletion, so the demo account keeps working for other reviewers. Web deletion page: https://kine-track.pages.dev/delete-account
 
 The app is for adults 18 and over; setup asks for an age of 18 or more.
 ```

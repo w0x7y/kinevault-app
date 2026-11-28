@@ -17,7 +17,7 @@ export async function fetchTrackedWorkout(
   if (!url || !apiKey)
     throw new WorkoutImportError(
       "unsupported",
-      "Importing from a link works in the KineVault iOS and Android app.",
+      "Importing from a link works in the Kine Track iOS and Android app.",
     );
   return fetchTrackedWorkoutThroughRelay(
     link,

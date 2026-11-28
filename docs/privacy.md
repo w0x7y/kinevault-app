@@ -54,7 +54,7 @@ Track sends no crash reports or analytics. A crash shows a recovery screen, and 
 
 ## Proposed privacy-policy text
 
-> To support offline logging, KineVault Track stores a local copy of your
+> To support offline logging, Kine Track stores a local copy of your
 > profile, goals, food, water, logged steps, and workout records on your
 > device. These records and locally saved profile photos are not encrypted by
 > the app. Native sign-in tokens are stored separately in the device's secure
@@ -62,26 +62,26 @@ Track sends no crash reports or analytics. A crash shows a recovery screen, and 
 > out hides your account's local tracking and keeps pending changes for your
 > next sign-in. Your synced tracking is associated with your account; profile
 > photos stay on this device.
+> When you sign up with a username and password, Kine Track also stores the
+> preset security question you chose and a salted hash of your answer so you
+> can reset your password without an email address. Sign-up, login and password
+> reset use Cloudflare Turnstile to block automated abuse.
 > When you import a workout shared from Tracked, the iOS and Android app
 > downloads the shared page directly from Tracked; only the workout ID is sent,
-> without your KineVault account details. On the web, your browser sends the
-> workout ID to KineVault's server, which downloads the page from Tracked for you
-> and does not keep it. Reminders are scheduled on your device and are not
+> without your account details. On the web, your browser sends the
+> workout ID to Kine Track's server, which downloads the page from Tracked for
+> you and does not keep it. Reminders are scheduled on your device and are not
 > uploaded. If you allow it, the app reads your daily step count from your
 > phone's motion data (iOS) or Health Connect (Android) to show it on Home; that
 > count stays on your device and is never uploaded. Steps you log by hand are
 > synced to your account with the rest of your tracking.
 > If you turn on saving to Apple Health or Health Connect, the app saves your
 > completed workouts, body weight and daily water there. It doesn't read your
-> health data.
+> health data. The use of information received from Health Connect adheres to
+> the Health Connect Permissions policy, including the Limited Use requirements.
 
-## Before publishing
+## Published pages and Health Connect link
 
-Fill these placeholders on `/privacy` and `/delete-account`:
+`/privacy` and `/delete-account` are published at `https://kine-track.pages.dev/privacy` and `https://kine-track.pages.dev/delete-account` with effective date `November 28, 2026`, operator `Idan Gilboa`, contact `kine.track.support@gmail.com` and the Health Connect Limited Use statement.
 
-| Placeholder        | Where                                                  |
-| ------------------ | ------------------------------------------------------ |
-| `[Effective date]` | Under the title                                        |
-| `[Contact email]`  | Contact, and If you can't sign in on `/delete-account` |
-
-Health Connect's privacy policy link opens `/privacy`. Its intents (`androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE` through Android 13, `android.intent.action.VIEW_PERMISSION_USAGE` from Android 14) reach `MainActivity` with no URL, and React Native passes Expo Router a URL only for `ACTION_VIEW` intents. `plugins/with-health-connect-privacy-link.cjs` turns both into an `ACTION_VIEW` intent for `kinevaulttrack://privacy`, in `MainActivity.onCreate` before `super.onCreate` for a cold start and in `onNewIntent` for a running app. It needs a new Android build. On an Android 15 emulator with a local release build, Health Connect's Read privacy policy link opened Privacy policy with the app closed and with it open (2026-11-06). It hasn't run on a phone yet. Check it on Android 13 and on Android 14 or newer, once with the app closed and once with it open: Health Connect → App permissions → KineVault Track → the privacy policy link should open Privacy policy. Release work is in [TODO.md](../TODO.md).
+Health Connect's privacy policy link opens `/privacy`. Its intents (`androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE` through Android 13, `android.intent.action.VIEW_PERMISSION_USAGE` from Android 14) reach `MainActivity` with no URL, and React Native passes Expo Router a URL only for `ACTION_VIEW` intents. `plugins/with-health-connect-privacy-link.cjs` turns both into an `ACTION_VIEW` intent for `kinevaulttrack://privacy`, in `MainActivity.onCreate` before `super.onCreate` for a cold start and in `onNewIntent` for a running app. It needs a new Android build. On an Android 15 emulator with a local release build, Health Connect's Read privacy policy link opened Privacy policy with the app closed and with it open (2026-11-06). It hasn't run on a phone yet. Check it on Android 13 and on Android 14 or newer, once with the app closed and once with it open: Health Connect -> App permissions -> Kine Track -> the privacy policy link should open Privacy policy. Release work is in [TODO.md](../TODO.md).

@@ -116,7 +116,7 @@ export async function configureAuth({
     log("Leaked-password protection enabled and verified.");
   } else {
     log(
-      "Resend SMTP configured and Track callbacks appended. Verify real confirmation and reset emails before release.",
+      "Resend SMTP configured and Track callbacks appended. Verify real reset emails before release.",
     );
   }
 }

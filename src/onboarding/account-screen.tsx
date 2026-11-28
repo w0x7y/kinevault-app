@@ -12,16 +12,25 @@ import {
 } from "react-native";
 import { router } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { AppText, DocumentTitle, Panel } from "../components/ui";
+import { AppText, DocumentTitle } from "../components/ui";
 import { Icon } from "../components/icon";
+import { ModalSheet } from "../components/modal-sheet";
 import { SegmentedControl } from "../components/segmented-control";
+import { Tappable } from "../components/tappable";
 import { useTheme } from "../theme/provider";
 import { fonts, radius, spacing } from "../theme/tokens";
 import { AppButton } from "../components/button";
 import { InlineMessage } from "../components/inline-message";
-import { TextField } from "../components/text-field";
+import { TextField, inputSurface } from "../components/text-field";
 import { KineStage } from "./kine";
 import { useAccount } from "../account/provider";
+import {
+  securityQuestionPrompt,
+  securityQuestions,
+  type SecurityQuestionId,
+} from "../account/security-questions";
+import { TurnstileWidget, type TurnstileAction } from "../account/turnstile";
+import { turnstileSiteKey } from "../account/turnstile-config";
 
 type Mode = "create" | "login" | "recover";
 
@@ -37,44 +46,106 @@ export function AccountScreen({
   const account = useAccount();
   const { busy, error, notice, clearFeedback } = account;
   const [mode, setMode] = useState<Mode>(initialMode);
-  const [email, setEmail] = useState("");
+  const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [questionId, setQuestionId] = useState<SecurityQuestionId>(securityQuestions[0].id);
+  const [questionPickerOpen, setQuestionPickerOpen] = useState(false);
+  const [securityAnswer, setSecurityAnswer] = useState("");
+  const [recoveryQuestion, setRecoveryQuestion] = useState<SecurityQuestionId | null>(null);
+  const [localError, setLocalError] = useState<string | null>(null);
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
+  const [captchaReset, setCaptchaReset] = useState(0);
   const scroll = useRef<ScrollViewInstance>(null);
-  const confirmation =
-    account.emailDelivery?.kind === "confirmation" ? account.emailDelivery : null;
-  const announcedConfirmation = useRef(confirmation);
-  const needsEmailConfirmation = mode === "create" && confirmation !== null;
-  const title = needsEmailConfirmation
-    ? "Check your email"
-    : mode === "create"
+
+  const captchaEnabled = turnstileSiteKey() !== null;
+  const captchaAction: TurnstileAction =
+    mode === "create"
+      ? "signup"
+      : mode === "login"
+        ? "login"
+        : recoveryQuestion
+          ? "reset-password"
+          : "reset-lookup";
+
+  const title =
+    mode === "create"
       ? "Create your account"
       : mode === "login"
         ? "Welcome back"
         : "Reset your password";
 
+  const resetCaptcha = useCallback(() => {
+    setCaptchaToken(null);
+    setCaptchaReset((count) => count + 1);
+  }, []);
+
   const changeMode = useCallback(
-    (next: Mode) => {
+    (next: Mode, keepNotice = false) => {
       Keyboard.dismiss();
       setPassword("");
-      clearFeedback();
+      setConfirmPassword("");
+      setSecurityAnswer("");
+      setRecoveryQuestion(null);
+      setLocalError(null);
+      if (!keepNotice) clearFeedback();
       setMode(next);
+      resetCaptcha();
     },
-    [clearFeedback],
+    [clearFeedback, resetCaptcha],
   );
 
   async function submit() {
     Keyboard.dismiss();
     if (busy) return;
-    if (mode === "recover") await account.requestPasswordReset(email);
-    else if (mode === "login") await account.signIn(email, password);
-    else await account.signUp(email, password);
+    setLocalError(null);
+    if (captchaEnabled && !captchaToken) {
+      setLocalError("Complete the security check before continuing.");
+      return;
+    }
+    const token = captchaToken ?? undefined;
+    if (mode === "recover") {
+      if (!recoveryQuestion) {
+        const found = await account.lookupSecurityQuestion(username, token);
+        resetCaptcha();
+        if (found) setRecoveryQuestion(found);
+        return;
+      }
+      if (password !== confirmPassword) {
+        setLocalError("The passwords don't match.");
+        return;
+      }
+      const updated = await account.resetPasswordWithQuestion(
+        username,
+        securityAnswer,
+        password,
+        token,
+      );
+      resetCaptcha();
+      setPassword("");
+      setConfirmPassword("");
+      if (updated) changeMode("login", true);
+      return;
+    }
+    if (mode === "login") {
+      await account.signIn(username, password, token);
+      resetCaptcha();
+      setPassword("");
+      return;
+    }
+    await account.signUp(username, password, { questionId, answer: securityAnswer }, token);
+    resetCaptcha();
     setPassword("");
   }
 
   function leave(action: () => void) {
     Keyboard.dismiss();
-    setEmail("");
+    setUsername("");
     setPassword("");
+    setConfirmPassword("");
+    setSecurityAnswer("");
+    setRecoveryQuestion(null);
+    setLocalError(null);
     action();
   }
 
@@ -91,37 +162,30 @@ export function AccountScreen({
     }
   }, [title]);
 
+  const shownError = localError ?? error;
   useEffect(() => {
-    if (error) AccessibilityInfo.announceForAccessibility(error);
-  }, [error]);
-
-  // Android and the web read the panel's live region when its text changes; iOS needs an
-  // announcement. Each successful resend publishes a new delivery; one before this mount stays quiet.
-  useEffect(() => {
-    if (
-      Platform.OS === "ios" &&
-      confirmation?.resends &&
-      confirmation !== announcedConfirmation.current
-    )
-      AccessibilityInfo.announceForAccessibility("We sent a new verification email.");
-    announcedConfirmation.current = confirmation;
-  }, [confirmation]);
+    if (shownError) AccessibilityInfo.announceForAccessibility(shownError);
+  }, [shownError]);
 
   useEffect(() => {
     if (Platform.OS !== "android") return;
     const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
       if (busy) return true;
+      if (questionPickerOpen) {
+        setQuestionPickerOpen(false);
+        return true;
+      }
       if (mode === "recover") changeMode("login");
       else leave(onBack);
       return true;
     });
     return () => subscription.remove();
-  }, [busy, mode, onBack, changeMode]);
+  }, [busy, mode, onBack, changeMode, questionPickerOpen]);
 
   const feedback = (
     <>
-      {error && <InlineMessage>{error}</InlineMessage>}
-      {notice && !needsEmailConfirmation && (
+      {shownError && <InlineMessage>{shownError}</InlineMessage>}
+      {notice && (
         <View
           accessibilityLiveRegion="polite"
           style={{
@@ -132,7 +196,7 @@ export function AccountScreen({
             backgroundColor: colors.brandSoft,
           }}
         >
-          <Icon name="envelope" size={17} color={colors.brand} style={{ marginTop: 2 }} />
+          <Icon name="check" size={17} color={colors.brand} style={{ marginTop: 2 }} />
           <AppText variant="label" style={{ flexShrink: 1, fontFamily: fonts.medium }}>
             {notice}
           </AppText>
@@ -140,11 +204,13 @@ export function AccountScreen({
       )}
       {!account.configured && (
         <InlineMessage>
-          Account connection is unavailable. Please configure Supabase and restart Track.
+          Account connection is unavailable. Please configure Supabase and restart Kine Track.
         </InlineMessage>
       )}
     </>
   );
+
+  const selectedPrompt = securityQuestionPrompt(questionId);
 
   return (
     <SafeAreaView testID="account-screen" style={{ flex: 1, backgroundColor: colors.background }}>
@@ -192,204 +258,305 @@ export function AccountScreen({
                   {title}
                 </AppText>
                 <AppText muted style={{ textAlign: "center" }}>
-                  {needsEmailConfirmation
-                    ? "Confirm your email to finish creating your account."
-                    : mode === "recover"
-                      ? "Enter the email you use for KineVault."
-                      : mode === "login"
-                        ? "Log in to your KineVault account."
-                        : "A KineVault account for your tracking journey."}
+                  {mode === "recover"
+                    ? recoveryQuestion
+                      ? "Answer your security question to choose a new password."
+                      : "Enter your username to find your security question."
+                    : mode === "login"
+                      ? "Log in to your Kine Track account."
+                      : "A Kine Track account for your tracking journey."}
                 </AppText>
               </View>
             </View>
 
-            {needsEmailConfirmation ? (
-              <View style={{ gap: spacing.md }}>
-                <Panel
-                  testID="signup-confirmation"
-                  accessibilityLiveRegion="polite"
-                  style={{ gap: spacing.md }}
-                >
-                  <View style={{ alignItems: "center", gap: spacing.sm }}>
-                    <View
-                      style={{
-                        width: 52,
-                        height: 52,
-                        borderRadius: 26,
-                        alignItems: "center",
-                        justifyContent: "center",
-                        backgroundColor: colors.brandSoft,
-                      }}
-                    >
-                      <Icon name="envelope" size={24} color={colors.brand} />
-                    </View>
-                    <AppText muted style={{ textAlign: "center" }}>
-                      {!confirmation?.resends
-                        ? "A verification email is on its way to"
-                        : confirmation.resends === 1
-                          ? "We sent a new verification email to"
-                          : "We sent another verification email to"}
-                    </AppText>
-                    <AppText variant="heading" style={{ textAlign: "center", fontSize: 16 }}>
-                      {confirmation?.email}
-                    </AppText>
-                  </View>
-                  {[
-                    "Open the KineVault email and tap the verification link on this device.",
-                    "Come back here and log in with your email and password.",
-                  ].map((text, index) => (
-                    <View key={text} style={{ flexDirection: "row", gap: spacing.md }}>
-                      <View
-                        style={{
-                          width: 24,
-                          height: 24,
-                          borderRadius: 12,
-                          alignItems: "center",
-                          justifyContent: "center",
-                          backgroundColor: colors.muted,
-                        }}
-                      >
-                        <AppText variant="caption" style={{ fontFamily: fonts.bold }}>
-                          {index + 1}
-                        </AppText>
-                      </View>
-                      <AppText style={{ flex: 1 }}>{text}</AppText>
-                    </View>
-                  ))}
-                  <AppText variant="caption" muted>
-                    Can't find the email? Check your spam or junk folder.
-                  </AppText>
-                </Panel>
-                {feedback}
-                <AppButton
-                  label="Go to log in"
-                  tone="primary"
+            <View style={{ gap: spacing.lg }}>
+              {mode !== "recover" && (
+                <SegmentedControl
+                  label="Account options"
+                  semantics="tabs"
+                  options={[
+                    { value: "create", label: "Sign up" },
+                    { value: "login", label: "Log in" },
+                  ]}
+                  value={mode}
                   disabled={busy}
-                  onPress={() => {
-                    setEmail(confirmation?.email ?? "");
-                    changeMode("login");
+                  onChange={(next) => changeMode(next)}
+                />
+              )}
+
+              <View style={{ gap: spacing.md }}>
+                <TextField
+                  size="large"
+                  label="Username"
+                  value={username}
+                  onChange={(value) => {
+                    setUsername(value);
+                    setLocalError(null);
+                  }}
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  autoComplete="username"
+                  disabled={busy || (mode === "recover" && recoveryQuestion !== null)}
+                  placeholder="your_username"
+                  description={
+                    mode === "create"
+                      ? "3 to 24 letters, numbers, dots, hyphens or underscores."
+                      : undefined
+                  }
+                  onSubmit={() => {
+                    if (mode === "recover" && !recoveryQuestion) void submit();
                   }}
                 />
-                <AppButton
-                  label="Resend email"
-                  disabled={busy}
-                  onPress={() => void account.resendConfirmation()}
-                />
-                <AppButton
-                  label="Use a different email"
-                  disabled={busy}
-                  onPress={() => changeMode("create")}
-                />
-              </View>
-            ) : (
-              <View style={{ gap: spacing.lg }}>
-                {mode !== "recover" && (
-                  <SegmentedControl
-                    label="Account options"
-                    semantics="tabs"
-                    options={[
-                      { value: "create", label: "Sign up" },
-                      { value: "login", label: "Log in" },
-                    ]}
-                    value={mode}
-                    disabled={busy}
-                    onChange={changeMode}
-                  />
+
+                {mode === "recover" && recoveryQuestion && (
+                  <>
+                    <View
+                      style={{
+                        gap: spacing.xs,
+                        padding: spacing.md,
+                        borderRadius: radius.control,
+                        backgroundColor: colors.muted,
+                      }}
+                    >
+                      <AppText variant="caption" muted>
+                        Security question
+                      </AppText>
+                      <AppText variant="label" style={{ fontFamily: fonts.semibold }}>
+                        {securityQuestionPrompt(recoveryQuestion)}
+                      </AppText>
+                    </View>
+                    <TextField
+                      size="large"
+                      label="Security answer"
+                      value={securityAnswer}
+                      onChange={(value) => {
+                        setSecurityAnswer(value);
+                        setLocalError(null);
+                      }}
+                      autoCorrect={false}
+                      disabled={busy}
+                      placeholder="Your answer"
+                    />
+                    <TextField
+                      size="large"
+                      label="New password"
+                      value={password}
+                      onChange={(value) => {
+                        setPassword(value);
+                        setLocalError(null);
+                      }}
+                      kind="password"
+                      revealable
+                      autoComplete="new-password"
+                      disabled={busy}
+                      description="Use at least 10 characters."
+                    />
+                    <TextField
+                      size="large"
+                      label="Confirm new password"
+                      value={confirmPassword}
+                      onChange={(value) => {
+                        setConfirmPassword(value);
+                        setLocalError(null);
+                      }}
+                      kind="password"
+                      revealable
+                      autoComplete="new-password"
+                      disabled={busy}
+                      onSubmit={() => void submit()}
+                    />
+                  </>
                 )}
 
-                <View style={{ gap: spacing.md }}>
-                  <TextField
-                    size="large"
-                    label="Email"
-                    value={email}
-                    onChange={setEmail}
-                    kind="email"
-                    disabled={busy}
-                    placeholder="you@example.com"
-                    onSubmit={() => {
-                      if (mode === "recover") void submit();
-                    }}
-                  />
-                  {mode !== "recover" && (
-                    <View style={{ gap: spacing.xs }}>
-                      <TextField
-                        size="large"
-                        key={mode}
-                        label="Password"
-                        value={password}
-                        onChange={setPassword}
-                        kind="password"
-                        revealable
-                        autoComplete={mode === "create" ? "new-password" : "current-password"}
-                        disabled={busy}
-                        onSubmit={() => void submit()}
-                      />
-                      {mode === "create" && (
-                        <AppText variant="caption" muted>
-                          Use at least 10 characters.
-                        </AppText>
-                      )}
-                      {mode === "login" && (
-                        <View style={{ flexDirection: "row", justifyContent: "flex-end" }}>
-                          <AppButton
-                            label="Forgot password?"
-                            size="compact"
-                            disabled={busy}
-                            onPress={() => changeMode("recover")}
-                          />
-                        </View>
-                      )}
-                    </View>
-                  )}
-                </View>
+                {mode !== "recover" && (
+                  <View style={{ gap: spacing.xs }}>
+                    <TextField
+                      size="large"
+                      key={mode}
+                      label="Password"
+                      value={password}
+                      onChange={(value) => {
+                        setPassword(value);
+                        setLocalError(null);
+                      }}
+                      kind="password"
+                      revealable
+                      autoComplete={mode === "create" ? "new-password" : "current-password"}
+                      disabled={busy}
+                      onSubmit={() => {
+                        if (mode === "login") void submit();
+                      }}
+                    />
+                    {mode === "create" && (
+                      <AppText variant="caption" muted>
+                        Use at least 10 characters.
+                      </AppText>
+                    )}
+                    {mode === "login" && (
+                      <View style={{ flexDirection: "row", justifyContent: "flex-end" }}>
+                        <AppButton
+                          label="Forgot password?"
+                          size="compact"
+                          disabled={busy}
+                          onPress={() => changeMode("recover")}
+                        />
+                      </View>
+                    )}
+                  </View>
+                )}
 
-                <View style={{ gap: spacing.md }}>
-                  {feedback}
-                  <AppButton
-                    label={
-                      busy
-                        ? "Please wait…"
-                        : mode === "create"
-                          ? "Create account"
-                          : mode === "login"
-                            ? "Log in"
-                            : "Send reset link"
-                    }
-                    tone="primary"
-                    onPress={() => void submit()}
-                    disabled={busy || !account.configured}
-                  />
-                  {mode === "recover" ? (
+                {mode === "create" && (
+                  <>
+                    <View style={{ gap: spacing.sm }}>
+                      <AppText variant="label">Security question</AppText>
+                      <Tappable
+                        label={`Security question: ${selectedPrompt}`}
+                        disabled={busy}
+                        onPress={() => setQuestionPickerOpen(true)}
+                        style={[
+                          inputSurface(colors),
+                          {
+                            flexDirection: "row",
+                            alignItems: "center",
+                            justifyContent: "space-between",
+                            gap: spacing.sm,
+                          },
+                        ]}
+                      >
+                        <AppText style={{ flex: 1 }}>{selectedPrompt}</AppText>
+                        <Icon name="chevron-down" size={16} color={colors.mutedForeground} />
+                      </Tappable>
+                    </View>
+                    <TextField
+                      size="large"
+                      label="Security answer"
+                      value={securityAnswer}
+                      onChange={(value) => {
+                        setSecurityAnswer(value);
+                        setLocalError(null);
+                      }}
+                      autoCorrect={false}
+                      disabled={busy}
+                      placeholder="Your answer"
+                      description="Used to reset your password if you forget it."
+                      onSubmit={() => void submit()}
+                    />
+                  </>
+                )}
+              </View>
+
+              <TurnstileWidget
+                action={captchaAction}
+                resetKey={captchaReset}
+                onToken={setCaptchaToken}
+              />
+
+              <View style={{ gap: spacing.md }}>
+                {feedback}
+                <AppButton
+                  label={
+                    busy
+                      ? "Please wait…"
+                      : mode === "create"
+                        ? "Create account"
+                        : mode === "login"
+                          ? "Log in"
+                          : recoveryQuestion
+                            ? "Reset password"
+                            : "Continue"
+                  }
+                  tone="primary"
+                  onPress={() => void submit()}
+                  disabled={busy || !account.configured}
+                />
+                {mode === "recover" ? (
+                  <>
+                    {recoveryQuestion && (
+                      <AppButton
+                        label="Use a different username"
+                        disabled={busy}
+                        onPress={() => {
+                          setRecoveryQuestion(null);
+                          setSecurityAnswer("");
+                          setPassword("");
+                          setConfirmPassword("");
+                          setLocalError(null);
+                          clearFeedback();
+                          resetCaptcha();
+                        }}
+                      />
+                    )}
                     <AppButton
                       label="Back to log in"
                       disabled={busy}
                       onPress={() => changeMode("login")}
                     />
-                  ) : (
-                    <AppButton
-                      label="Continue with Google"
-                      icon="google"
-                      disabled={busy || !account.configured}
-                      onPress={() => void account.signInWithGoogle()}
-                    />
-                  )}
-                  {mode !== "recover" && (
-                    <AppText variant="caption" muted style={{ textAlign: "center" }}>
-                      Your goals and workout history are saved to your KineVault account.
-                    </AppText>
-                  )}
+                  </>
+                ) : (
                   <AppButton
-                    label="Privacy policy"
-                    tone="link"
-                    disabled={busy}
-                    onPress={() => router.push("/privacy")}
+                    label="Continue with Google"
+                    icon="google"
+                    disabled={busy || !account.configured}
+                    onPress={() => void account.signInWithGoogle()}
                   />
-                </View>
+                )}
+                {mode !== "recover" && (
+                  <AppText variant="caption" muted style={{ textAlign: "center" }}>
+                    Your goals and workout history are saved to your Kine Track account.
+                  </AppText>
+                )}
+                <AppButton
+                  label="Privacy policy"
+                  tone="link"
+                  disabled={busy}
+                  onPress={() => router.push("/privacy")}
+                />
               </View>
-            )}
+            </View>
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
+
+      <ModalSheet
+        open={questionPickerOpen}
+        title="Choose a security question"
+        description="You'll answer this if you ever need to reset your password."
+        onDismiss={() => setQuestionPickerOpen(false)}
+      >
+        <View style={{ gap: spacing.sm }}>
+          {securityQuestions.map((item) => {
+            const selected = item.id === questionId;
+            return (
+              <Tappable
+                key={item.id}
+                role="radio"
+                checked={selected}
+                label={item.prompt}
+                onPress={() => {
+                  setQuestionId(item.id);
+                  setQuestionPickerOpen(false);
+                }}
+                style={{
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: spacing.md,
+                  paddingVertical: spacing.md,
+                  paddingHorizontal: spacing.card - 2,
+                  borderRadius: radius.control,
+                  borderWidth: selected ? 2 : 1,
+                  borderColor: selected ? colors.primary : colors.border,
+                  backgroundColor: selected ? colors.brandSoft : colors.card,
+                }}
+              >
+                <AppText style={{ flex: 1, fontFamily: selected ? fonts.semibold : fonts.medium }}>
+                  {item.prompt}
+                </AppText>
+                {selected && <Icon name="check" size={16} color={colors.primary} />}
+              </Tappable>
+            );
+          })}
+        </View>
+      </ModalSheet>
     </SafeAreaView>
   );
 }

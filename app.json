@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "KineVault Track",
+    "name": "Kine Track",
     "slug": "kinevault-track",
     "version": "1.0.0",
     "icon": "./assets/branding/icon.png",
@@ -9,7 +9,7 @@
     "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.kinevault.track",
+      "bundleIdentifier": "com.kine.track",
       "buildNumber": "1",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
@@ -33,7 +33,7 @@
         "android.permission.ACTIVITY_RECOGNITION",
         "android.permission.SYSTEM_ALERT_WINDOW"
       ],
-      "package": "com.kinevault.track"
+      "package": "com.kine.track"
     },
     "web": {
       "output": "static",
@@ -67,7 +67,7 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "Allow KineVault to use the camera to scan food barcodes and take profile or progress photos.",
+          "cameraPermission": "Allow Kine Track to use the camera to scan food barcodes and take profile or progress photos.",
           "recordAudioAndroid": false,
           "microphonePermission": false
         }
@@ -75,8 +75,8 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Allow KineVault to choose profile and progress photos from your photo library.",
-          "cameraPermission": "Allow KineVault to use the camera to scan food barcodes and take profile or progress photos.",
+          "photosPermission": "Allow Kine Track to choose profile and progress photos from your photo library.",
+          "cameraPermission": "Allow Kine Track to use the camera to scan food barcodes and take profile or progress photos.",
           "microphonePermission": false
         }
       ],
@@ -95,7 +95,7 @@
       [
         "expo-sensors",
         {
-          "motionPermission": "Allow KineVault to read your step count so Home can show your daily steps."
+          "motionPermission": "Allow Kine Track to read your step count so Home can show your daily steps."
         }
       ],
       "react-native-health-connect",
@@ -105,8 +105,8 @@
       [
         "@kingstinct/react-native-healthkit",
         {
-          "NSHealthShareUsageDescription": "KineVault doesn't read your health data. It only saves the workouts, body weight and water you log, once you turn that on in Settings.",
-          "NSHealthUpdateUsageDescription": "Allow KineVault to save your completed workouts, body weight and daily water to Apple Health.",
+          "NSHealthShareUsageDescription": "Kine Track doesn't read your health data. It only saves the workouts, body weight and water you log, once you turn that on in Settings.",
+          "NSHealthUpdateUsageDescription": "Allow Kine Track to save your completed workouts, body weight and daily water to Apple Health.",
           "background": false
         }
       ]

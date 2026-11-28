@@ -22,6 +22,8 @@ jobs:
       EXPO_PUBLIC_SUPABASE_URL: ${{ vars.EXPO_PUBLIC_SUPABASE_URL }}
       EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
       EXPO_PUBLIC_TRACK_PARTITIONS: ${{ vars.EXPO_PUBLIC_TRACK_PARTITIONS || 'false' }}
+      EXPO_PUBLIC_TURNSTILE_SITE_KEY: ${{ vars.EXPO_PUBLIC_TURNSTILE_SITE_KEY || '0x4AAAAAAGXHy2K9_fJIpIKs' }}
+      EXPO_PUBLIC_TURNSTILE_ORIGIN: ${{ vars.EXPO_PUBLIC_TURNSTILE_ORIGIN || 'https://kine-track.pages.dev' }}
     steps:
       # Fail in seconds instead of after a full build without account features.
       - name: Check required configuration
@@ -49,7 +51,7 @@ jobs:
       - run: npx expo prebuild --platform ios --clean
       - name: Check entitlements
         run: |
-          entitlements=ios/KineVaultTrack/KineVaultTrack.entitlements
+          entitlements=ios/KineTrack/KineTrack.entitlements
           cat "$entitlements"
           if grep -q "aps-environment" "$entitlements"; then
             echo "::error file=app.json::aps-environment is back in $entitlements. A free Apple ID cannot sign it."
@@ -59,8 +61,8 @@ jobs:
         run: |
           set -o pipefail
           xcodebuild \
-            -workspace ios/KineVaultTrack.xcworkspace \
-            -scheme KineVaultTrack \
+            -workspace ios/KineTrack.xcworkspace \
+            -scheme KineTrack \
             -configuration Release \
             -destination generic/platform=iOS \
             -derivedDataPath ios/build \
@@ -69,9 +71,9 @@ jobs:
             build 2>&1 | tee "$RUNNER_TEMP/xcodebuild.log" | xcbeautify
       - name: Package the .ipa
         run: |
-          app=ios/build/Build/Products/Release-iphoneos/KineVaultTrack.app
+          app=ios/build/Build/Products/Release-iphoneos/KineTrack.app
           /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$app/Info.plist"
-          lipo -archs "$app/KineVaultTrack"
+          lipo -archs "$app/KineTrack"
           # The Supabase URL is a string literal in the Hermes bundle. If it's
           # missing, the bundle phase didn't see the environment.
           if ! grep -qaF "$EXPO_PUBLIC_SUPABASE_URL" "$app/main.jsbundle"; then
@@ -83,19 +85,19 @@ jobs:
           # it. Nested code is signed first so the app's seal can cover it.
           codesign --force --deep --sign - "$app"
           codesign --force --sign - \
-            --entitlements ios/KineVaultTrack/KineVaultTrack.entitlements "$app"
+            --entitlements ios/KineTrack/KineTrack.entitlements "$app"
           if ! codesign -d --entitlements - --xml "$app" 2>/dev/null | grep -q "com.apple.developer.healthkit"; then
             echo "::error::The HealthKit entitlement isn't in the app's signature, so xtool won't sign it."
             exit 1
           fi
           mkdir -p ipa/Payload
           cp -R "$app" ipa/Payload/
-          (cd ipa && zip -qry KineVaultTrack-unsigned.ipa Payload)
-          ls -l ipa/KineVaultTrack-unsigned.ipa
+          (cd ipa && zip -qry KineTrack-unsigned.ipa Payload)
+          ls -l ipa/KineTrack-unsigned.ipa
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: KineVaultTrack-unsigned-ipa
-          path: ipa/KineVaultTrack-unsigned.ipa
+          name: KineTrack-unsigned-ipa
+          path: ipa/KineTrack-unsigned.ipa
           if-no-files-found: error
           # An .ipa is already a zip file.
           compression-level: 0

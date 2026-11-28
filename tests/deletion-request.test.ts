@@ -50,3 +50,28 @@ test("deletion bounds UTF-8 bytes and handles body read failures privately", asy
   assert.deepEqual(await response.json(), { error: "Invalid request" });
   assert.deepEqual(calls, []);
 });
+
+test("deletion falls back to the caller token when reauthenticate returns an empty accessToken", async () => {
+  const revoked: string[] = [];
+  const handle = createDeleteAccountHandler({
+    async authenticate() {
+      return { id: "owner", email: "fixture@users.kine.track" };
+    },
+    async recordAttempt() {
+      return true;
+    },
+    async reauthenticate() {
+      return { id: "owner", accessToken: "" };
+    },
+    async revokeSessions(token) {
+      revoked.push(token);
+    },
+    async deleteUser() {},
+  });
+  const response = await handle(
+    request(JSON.stringify({ password: "correct-horse-battery", confirmation: "DELETE" })),
+  );
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { deleted: true });
+  assert.deepEqual(revoked, ["synthetic"]);
+});

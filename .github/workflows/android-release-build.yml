@@ -29,6 +29,8 @@ jobs:
       EXPO_PUBLIC_SUPABASE_URL: ${{ vars.EXPO_PUBLIC_SUPABASE_URL }}
       EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
       EXPO_PUBLIC_TRACK_PARTITIONS: ${{ vars.EXPO_PUBLIC_TRACK_PARTITIONS || 'false' }}
+      EXPO_PUBLIC_TURNSTILE_SITE_KEY: ${{ vars.EXPO_PUBLIC_TURNSTILE_SITE_KEY || '0x4AAAAAAGXHy2K9_fJIpIKs' }}
+      EXPO_PUBLIC_TURNSTILE_ORIGIN: ${{ vars.EXPO_PUBLIC_TURNSTILE_ORIGIN || 'https://kine-track.pages.dev' }}
     # The signing secrets go only to the steps below that use them, never to
     # dependency install scripts or prebuild.
     steps:
@@ -127,12 +129,12 @@ jobs:
             echo "| $version_code | $version_name |"
           } >> "$GITHUB_STEP_SUMMARY"
           mkdir -p out
-          mv "$apk" "out/KineVaultTrack${BUILD_NAME:+-$BUILD_NAME}.apk"
-          mv "$aab" "out/KineVaultTrack${BUILD_NAME:+-$BUILD_NAME}.aab"
+          mv "$apk" "out/KineTrack${BUILD_NAME:+-$BUILD_NAME}.apk"
+          mv "$aab" "out/KineTrack${BUILD_NAME:+-$BUILD_NAME}.aab"
           ls -l out
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: KineVaultTrack-${{ inputs.name || 'apk' }}
+          name: KineTrack-${{ inputs.name || 'apk' }}
           path: out/*.apk
           if-no-files-found: error
           # An .apk is already a zip file.
@@ -140,7 +142,7 @@ jobs:
           retention-days: 7
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: ${{ inputs.name && format('KineVaultTrack-{0}-aab', inputs.name) || 'KineVaultTrack-aab' }}
+          name: ${{ inputs.name && format('KineTrack-{0}-aab', inputs.name) || 'KineTrack-aab' }}
           path: out/*.aab
           if-no-files-found: error
           # So is an .aab.

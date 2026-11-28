@@ -9,13 +9,13 @@ const withAndroidVersionCode: ((config: Config) => Config) & {
 } = require("../plugins/with-android-version-code.cjs");
 
 test("ANDROID_VERSION_CODE sets the Android versionCode", () => {
-  const config: Config = { name: "KineVault Track", android: { package: "com.kinevault.track" } };
+  const config: Config = { name: "Kine Track", android: { package: "com.kine.track" } };
   const saved = process.env.ANDROID_VERSION_CODE;
   try {
     process.env.ANDROID_VERSION_CODE = "1042";
     assert.deepEqual(withAndroidVersionCode(config), {
-      name: "KineVault Track",
-      android: { package: "com.kinevault.track", versionCode: 1042 },
+      name: "Kine Track",
+      android: { package: "com.kine.track", versionCode: 1042 },
     });
     delete process.env.ANDROID_VERSION_CODE;
     assert.equal(withAndroidVersionCode(config), config);

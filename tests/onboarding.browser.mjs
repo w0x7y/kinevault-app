@@ -641,7 +641,6 @@ async function open(t, seed, options = {}) {
     );
   const accountFixture = await installAccountFixture(context, {
     signedIn: options.accountSignedIn ?? seed?.kind === "complete",
-    signupConfirmation: options.signupConfirmation,
   });
   const page = await context.newPage();
   page.accountFixture = accountFixture;
@@ -683,13 +682,14 @@ async function finishSetupWithAccount(page) {
   await heading(page, "Calories");
 }
 const accountModeButton = (page, label) => page.getByRole("tab", { name: label, exact: true });
-// A recovery link completes only with the PKCE verifier this device's reset request stored.
+// A recovery link completes only with a PKCE verifier stored on this device.
 async function requestRecovery(page) {
-  await accountModeButton(page, "Log in").click();
-  await button(page, "Forgot password?").click();
-  await page.getByLabel("Email", { exact: true }).fill("track-fixture@example.com");
-  await button(page, "Send reset link").click();
-  await page.getByText(/If an account exists for this email/).waitFor();
+  await page.evaluate(() => {
+    localStorage.setItem(
+      "kinevault-track.auth.v1-code-verifier",
+      JSON.stringify("fixture-verifier"),
+    );
+  });
 }
 const accountSubmitButton = (page, label) => button(page, label);
 const accountField = (page, label) => page.getByLabel(label, { exact: true });
@@ -792,12 +792,12 @@ test("account onboarding keeps a failed final save on review until retry succeed
 test("account onboarding reload preserves review and clears credentials without admitting signed-out tracking", async (t) => {
   const page = await openAccountAtReview(t);
   const saved = await record(page);
-  await accountField(page, "Email").fill("reload-preview@example.com");
+  await accountField(page, "Username").fill("reload_preview");
   await accountField(page, "Password").fill("reload-preview-password-642");
   await page.reload();
   await heading(page, "Create your account");
   assert.deepEqual(await record(page), saved);
-  assert.equal(await accountField(page, "Email").inputValue(), "");
+  assert.equal(await accountField(page, "Username").inputValue(), "");
   assert.equal(await accountField(page, "Password").inputValue(), "");
   await page.goto(baseURL);
   await page.getByTestId("account-screen").waitFor();
@@ -841,80 +841,26 @@ test("a signed-out guest can still reach the sign-in screen from the welcome ste
   await heading(page, "Welcome back");
 });
 
-test("creating an account with a registered email says to log in and promises no email", async (t) => {
-  const page = await openAccountAtReview(t, { signupConfirmation: true });
+test("creating an account with a taken username says to choose another or log in", async (t) => {
+  const page = await openAccountAtReview(t);
   page.accountFixture.signupExisting = true;
-  await accountField(page, "Email").fill("track-fixture@example.com");
+  await accountField(page, "Username").fill("track_fixture");
   await accountField(page, "Password").fill("preview-password-937");
+  await accountField(page, "Security answer").fill("Milo");
   await accountSubmitButton(page, "Create account").click();
-  await page.getByRole("alert").filter({ hasText: "already exists. Log in instead" }).waitFor();
-  assert.equal(
-    await page.getByRole("heading", { name: "Check your email", exact: true }).count(),
-    0,
-  );
+  await page.getByRole("alert").filter({ hasText: "username is already taken" }).waitFor();
   await accountModeButton(page, "Log in").click();
   await accountField(page, "Password").fill("fixture-password-123");
   await accountSubmitButton(page, "Log in").click();
   await heading(page, "Calories");
 });
 
-test("account onboarding supports signup confirmation, login failure and password reset requests", async (t) => {
-  const page = await openAccountAtReview(t, { signupConfirmation: true });
-  await accountField(page, "Email").fill("account-preview@example.com");
-  await accountField(page, "Password").fill("preview-password-937");
-  assert.equal(await accountSubmitButton(page, "Create account").isDisabled(), false);
-  await accountSubmitButton(page, "Create account").click();
-  await heading(page, "Check your email");
-  const confirmation = page.getByTestId("signup-confirmation");
-  assert.equal(await confirmation.isVisible(), true);
-  assert.ok((await confirmation.innerText()).includes("account-preview@example.com"));
-  assert.ok((await confirmation.innerText()).includes("verification link on this device"));
-  assert.ok((await confirmation.innerText()).includes("spam or junk"));
-  assert.equal(await accountField(page, "Password").count(), 0);
-  assert.equal(
-    await page.locator("#account-title").evaluate((control) => control === document.activeElement),
-    true,
-  );
-  assert.equal(await page.getByRole("tab", { name: "Home", exact: true }).count(), 0);
-  // The sign-up email counts toward the cap of three confirmation emails an hour.
-  const resent = () =>
-    page.accountFixture.requests.filter(({ path }) => path === "/auth/v1/resend").length;
-  // Each send changes the panel's live text, so screen readers hear every resend.
-  for (const [sent, text] of [
-    [1, "We sent a new verification email to"],
-    [2, "We sent another verification email to"],
-  ]) {
-    await Promise.all([
-      page.waitForResponse((response) => new URL(response.url()).pathname === "/auth/v1/resend"),
-      button(page, "Resend email").click(),
-    ]);
-    assert.equal(resent(), sent);
-    await confirmation.getByText(text).waitFor();
-  }
-  await button(page, "Resend email").click();
-  await page.getByText("You've reached the limit of 3 verification emails an hour.").waitFor();
-  assert.equal(resent(), 2);
-  await button(page, "Back").click();
-  await heading(page, "Ready when you are.");
-  await button(page, "Finish setup").click();
-  await heading(page, "Check your email");
-  assert.ok(
-    (await page.getByTestId("signup-confirmation").innerText()).includes(
-      "account-preview@example.com",
-    ),
-  );
-  await button(page, "Use a different email").click();
-  await heading(page, "Create your account");
-  assert.equal(await accountField(page, "Password").inputValue(), "");
-  await accountField(page, "Email").fill("account-preview@example.com");
-  await accountField(page, "Password").fill("preview-password-937");
-  await accountSubmitButton(page, "Create account").click();
-  await heading(page, "Check your email");
-  await button(page, "Go to log in").click();
+test("account onboarding handles login failure and security-question password resets", async (t) => {
+  const page = await openAccountAtReview(t);
+  await accountModeButton(page, "Log in").click();
   await heading(page, "Welcome back");
-  assert.equal(await accountField(page, "Email").inputValue(), "account-preview@example.com");
-  assert.equal(await accountField(page, "Password").inputValue(), "");
   page.accountFixture.loginError = "Invalid login credentials";
+  await accountField(page, "Username").fill("track_fixture");
   await accountField(page, "Password").fill("wrong-password-284");
   await accountSubmitButton(page, "Log in").click();
   await page.getByRole("alert").waitFor();
@@ -923,20 +869,28 @@ test("account onboarding supports signup confirmation, login failure and passwor
   await button(page, "Forgot password?").click();
   await heading(page, "Reset your password");
   assert.equal(await accountField(page, "Password").count(), 0);
-  await button(page, "Send reset link").click();
-  await page.getByText(/If an account exists for this email/).waitFor();
-  assert.ok(page.accountFixture.requests.some((request) => request.path === "/auth/v1/recover"));
-  await button(page, "Back to log in").click();
+  await button(page, "Continue").click();
+  await page.getByText("What was the name of your first pet?").waitFor();
+  await accountField(page, "Security answer").fill("wrong");
+  await accountField(page, "New password").fill("new-valid-password-1");
+  await accountField(page, "Confirm new password").fill("new-valid-password-1");
+  await button(page, "Reset password").click();
+  await page.getByRole("alert").filter({ hasText: "security answer is incorrect" }).waitFor();
+  await accountField(page, "Security answer").fill("Milo");
+  await accountField(page, "New password").fill("new-valid-password-1");
+  await accountField(page, "Confirm new password").fill("new-valid-password-1");
+  await button(page, "Reset password").click();
+  await heading(page, "Welcome back");
+  await page.getByText(/Your password has been updated/).waitFor();
   page.accountFixture.loginError = null;
   await signInFixture(page);
   await heading(page, "Calories");
   const storage = await storedValues(page);
-  for (const secret of ["preview-password-937", "wrong-password-284"])
-    assert.equal(
-      storage.includes(secret),
-      false,
-      "Passwords are never stored in application documents",
-    );
+  assert.equal(
+    storage.includes("wrong-password-284"),
+    false,
+    "Passwords are never stored in application documents",
+  );
 });
 
 test("account onboarding reveals passwords on request, clears credentials on Back, and keeps compact forms and login keyboard accessible", async (t) => {
@@ -950,7 +904,7 @@ test("account onboarding reveals passwords on request, clears credentials on Bac
       false,
     );
   }
-  await accountField(page, "Email").fill("transient-account@example.com");
+  await accountField(page, "Username").fill("transient_user");
   await accountField(page, "Password").fill("transient-password-418");
   assert.equal(await accountField(page, "Password").evaluate((field) => field.type), "password");
   await button(page, "Show password").click();
@@ -963,14 +917,14 @@ test("account onboarding reveals passwords on request, clears credentials on Bac
   await heading(page, "Ready when you are.");
   await button(page, "Finish setup").click();
   await heading(page, "Create your account");
-  assert.equal(await accountField(page, "Email").inputValue(), "");
+  assert.equal(await accountField(page, "Username").inputValue(), "");
   assert.equal(await accountField(page, "Password").inputValue(), "");
   const storage = await storedValues(page);
-  assert.equal(storage.includes("transient-account@example.com"), false);
+  assert.equal(storage.includes("transient_user"), false);
   assert.equal(storage.includes("transient-password-418"), false);
   await accountModeButton(page, "Log in").click();
   await heading(page, "Welcome back");
-  await accountField(page, "Email").focus();
+  await accountField(page, "Username").focus();
   await page.keyboard.press("Tab");
   assert.equal(
     await accountField(page, "Password").evaluate((field) => field === document.activeElement),
@@ -983,7 +937,7 @@ test("account onboarding reveals passwords on request, clears credentials on Bac
   );
   await page.keyboard.press("Enter");
   assert.equal(await accountField(page, "Password").evaluate((field) => field.type), "text");
-  await accountField(page, "Email").fill("track-fixture@example.com");
+  await accountField(page, "Username").fill("track_fixture");
   await accountField(page, "Password").fill("fixture-password-123");
   await button(page, "Log in").focus();
   await page.keyboard.press("Enter");
@@ -991,14 +945,21 @@ test("account onboarding reveals passwords on request, clears credentials on Bac
   assert.deepEqual(errors, []);
 });
 
-test("account onboarding accepts signup with a confirmed session and imports setup into its account", async (t) => {
+test("account onboarding signs up with username and security question and imports setup into its account", async (t) => {
   const page = await openAccountAtReview(t);
-  await accountField(page, "Email").fill("track-fixture@example.com");
+  await accountField(page, "Username").fill("track_fixture");
   await accountField(page, "Password").fill("fixture-password-123");
+  await accountField(page, "Security answer").fill("Milo");
   await button(page, "Create account").click();
   await heading(page, "Calories");
   assert.equal((await record(page)).kind, "complete");
   assert.ok(page.accountFixture.requests.some((request) => request.path === "/auth/v1/signup"));
+  assert.ok(
+    page.accountFixture.requests.some(
+      (request) =>
+        request.path === "/functions/v1/account-recovery" && request.body?.action === "save",
+    ),
+  );
   assert.ok(page.accountFixture.documents.has("kinevault-track.profile.v1"));
 });
 

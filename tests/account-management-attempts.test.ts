@@ -74,10 +74,12 @@ async function setup(
     },
     signInWithPassword: result,
     signUp: result,
-    resend: async () => ({ error: null }),
     signInWithOAuth: async () => ({ data: { url: null }, error: null }),
     resetPasswordForEmail: async () => ({ error: null }),
     updateUser: async () => ({ error: null }),
+    saveSecurityQuestion: async () => ({ ok: true }),
+    lookupSecurityQuestion: async () => ({ ok: true, questionId: "first_pet" }),
+    resetPasswordWithQuestion: async () => ({ ok: true }),
     async clearDeletedSession(ownerId, isCurrent) {
       events.push("clear-session");
       options.beforeSessionCleared?.();
@@ -336,7 +338,7 @@ test("submission clears the password before observers, freezes data and waits fo
   unsubscribe();
   assert.deepEqual(h.events, ["clear-session", "navigate-account"]);
   assert.equal(h.controller.getSnapshot().user, null);
-  assert.equal(h.controller.getSnapshot().notice, "Your KineVault account has been deleted.");
+  assert.equal(h.controller.getSnapshot().notice, "Your Kine Track account has been deleted.");
   assert.deepEqual([...h.values], [[`${prefix}deleted.v1`, "1"]]);
 });
 
@@ -475,7 +477,7 @@ test("confirmed deletion after caller departure retains Account feedback but nev
   h.server.resolve();
   assert.equal(await h.deleting, false);
   assert.equal(h.controller.getSnapshot().user, null);
-  assert.equal(h.controller.getSnapshot().notice, "Your KineVault account has been deleted.");
+  assert.equal(h.controller.getSnapshot().notice, "Your Kine Track account has been deleted.");
   assert.deepEqual(h.events, ["clear-session"]);
 });
 
@@ -489,7 +491,7 @@ test("auth retirement can detach Settings before deletion completes while preser
   unsubscribe();
   assert.deepEqual(h.events, ["server-confirmed", "clear-session", "navigate-account"]);
   assert.equal(h.controller.getSnapshot().user, null);
-  assert.equal(h.controller.getSnapshot().notice, "Your KineVault account has been deleted.");
+  assert.equal(h.controller.getSnapshot().notice, "Your Kine Track account has been deleted.");
 });
 
 test("leaving Settings after data deletion but before auth retires still suppresses navigation", async () => {
@@ -498,7 +500,7 @@ test("leaving Settings after data deletion but before auth retires still suppres
   assert.equal(await h.attempts.deleteData(), false);
   assert.deepEqual(h.events, ["server-confirmed", "clear-session"]);
   assert.equal(h.controller.getSnapshot().user, null);
-  assert.equal(h.controller.getSnapshot().notice, "Your KineVault account has been deleted.");
+  assert.equal(h.controller.getSnapshot().notice, "Your Kine Track account has been deleted.");
 });
 
 test("a replacement signing in and out during auth retirement cannot revive old deletion navigation", async () => {
@@ -532,7 +534,7 @@ test("a restarted caller after auth retirement receives no earlier deletion navi
   assert.equal(await h.attempts.deleteData(), false);
   unsubscribe();
   assert.deepEqual(h.events, ["server-confirmed", "clear-session"]);
-  assert.equal(h.controller.getSnapshot().notice, "Your KineVault account has been deleted.");
+  assert.equal(h.controller.getSnapshot().notice, "Your Kine Track account has been deleted.");
 });
 
 test("confirmed cleanup failure still retires auth and preserves an accurate Account notice", async () => {

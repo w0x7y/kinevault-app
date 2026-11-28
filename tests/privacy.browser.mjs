@@ -45,9 +45,8 @@ async function expectPolicy(page) {
   await heading(page, "Privacy policy");
   await heading(page, "Apple Health and Health Connect");
   await heading(page, "Export and deletion");
-  // The operator's details stay visible placeholders until they're filled in.
-  for (const placeholder of ["[Contact email]", "[Effective date]"])
-    assert.ok((await page.getByText(placeholder, { exact: false }).count()) > 0, placeholder);
+  for (const detail of ["kine.track.support@gmail.com", "November 28, 2026", "Limited Use"])
+    assert.ok((await page.getByText(detail, { exact: false }).count()) > 0, detail);
   assert.equal(await page.getByText("Crash reports", { exact: true }).count(), 0);
   assert.equal(new URL(page.url()).pathname, "/privacy");
 }
@@ -56,7 +55,7 @@ test("the privacy policy opens signed out before setup and fits phone and deskto
   const page = await open(t, { signedIn: false });
   await page.goto(new URL("/privacy", baseURL).href);
   await expectPolicy(page);
-  assert.equal(await page.title(), "Privacy policy · KineVault Track");
+  assert.equal(await page.title(), "Privacy policy · Kine Track");
   const overflow = () =>
     page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   assert.ok((await overflow()) <= 0, "no sideways scroll at 320px");
@@ -112,4 +111,11 @@ test("Settings and the sign-in screen link to the privacy policy, and Back retur
   await expectPolicy(page);
   await button(page, "Back").click();
   await heading(page, "Welcome back");
+
+  await page.goto(new URL("/onboarding", baseURL).href);
+  await button(page, "Let's go").waitFor();
+  await button(page, "Privacy policy").click();
+  await expectPolicy(page);
+  await button(page, "Back").click();
+  await button(page, "Let's go").waitFor();
 });

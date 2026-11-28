@@ -52,11 +52,11 @@ export default function ResetPasswordScreen() {
           </AppText>
         ) : saved ? (
           <AppText role="status" accessibilityLiveRegion="polite" style={{ textAlign: "center" }}>
-            Your new password is ready to use in KineVault.
+            Your new password is ready to use in Kine Track.
           </AppText>
         ) : canReset ? (
           <AppText muted style={{ textAlign: "center" }}>
-            Use at least 10 characters. This password belongs to your KineVault account.
+            Use at least 10 characters. This password belongs to your Kine Track account.
           </AppText>
         ) : (
           <AppText accessibilityRole="alert" muted style={{ textAlign: "center" }}>

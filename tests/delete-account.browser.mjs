@@ -43,8 +43,7 @@ async function expectPage(page) {
   await heading(page, "Delete your account");
   for (const section of ["In the app", "On the web", "What's deleted", "What isn't deleted"])
     await heading(page, section);
-  // The operator's details stay visible placeholders until they're filled in.
-  assert.ok((await page.getByText("[Contact email]", { exact: false }).count()) > 0);
+  assert.ok((await page.getByText("kine.track.support@gmail.com", { exact: false }).count()) > 0);
   assert.equal(new URL(page.url()).pathname, "/delete-account");
 }
 
@@ -52,7 +51,7 @@ test("the account deletion page opens signed out before setup and leads to sign-
   const page = await open(t, { signedIn: false });
   await page.goto(new URL("/delete-account", baseURL).href);
   await expectPage(page);
-  assert.equal(await page.title(), "Delete your account · KineVault Track");
+  assert.equal(await page.title(), "Delete your account · Kine Track");
   assert.ok(
     (await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)) <= 0,
     "no sideways scroll at 320px",

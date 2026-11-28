@@ -27,6 +27,7 @@ import { useConnectivity } from "../connectivity/provider";
 import { useAccountManagementAttempts } from "./use-management-attempts";
 import { accountTrackingDocument } from "./tracking-documents";
 import { recentGoogleSignIn } from "./management";
+import { accountIdentifier } from "./username";
 import { TourTarget } from "../tour/targets";
 
 /** Routine settings render between the account summary and the account's data, sign-out and
@@ -88,7 +89,7 @@ export function AccountSettings({
                 numberOfLines={2}
                 style={{ fontSize: 16, lineHeight: 22, fontFamily: fonts.bold }}
               >
-                {account.user?.email}
+                {accountIdentifier(account.user)}
               </AppText>
               {membership ? (
                 <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm }}>
@@ -225,7 +226,7 @@ export function AccountSettings({
             <Animated.View entering={fade}>
               <SettingsCard>
                 <RowContent style={{ gap: spacing.layout }}>
-                  <AppText variant="heading">Permanently delete your KineVault account</AppText>
+                  <AppText variant="heading">Permanently delete your Kine Track account</AppText>
                   <View
                     style={{
                       flexDirection: "row",
@@ -250,9 +251,9 @@ export function AccountSettings({
                       style={{ marginTop: 1 }}
                     />
                     <AppText variant="caption" style={{ flex: 1, lineHeight: 19 }}>
-                      This deletes your shared KineVault login and its account data across KineVault
-                      apps, including Track history and membership. It cannot be undone. Export your
-                      data first. Photos on other devices must be removed on those devices.
+                      This deletes your Kine Track login and all synced account data, including
+                      tracking history and membership. It cannot be undone. Export your data first.
+                      Photos on other devices must be removed on those devices.
                     </AppText>
                   </View>
                   {proof === "password" ? (

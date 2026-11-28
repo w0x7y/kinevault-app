@@ -22,7 +22,7 @@ const bob = {
 /** Kine resting on a soft brand disc while data loads. The label is for assistive tech only.
  * Kine bobs gently on the disc unless motion is reduced. */
 export function KineLoading({
-  label = "Loading KineVault...",
+  label = "Loading Kine Track...",
   compact = false,
   fill = false,
 }: {

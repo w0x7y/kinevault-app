@@ -66,10 +66,10 @@ function PaywallSheet({ source, onClose }: { source: PaywallSource; onClose: () 
   return (
     <SheetPage
       stacked
-      title="KineVault Plus"
+      title="Kine Track Plus"
       // The hero names the page; the header keeps only its close button.
       center={<View />}
-      closeLabel="Close KineVault Plus"
+      closeLabel="Close Kine Track Plus"
       closeDisabled={busy}
       onClose={onClose}
       page={joined ? "welcome" : "offer"}
@@ -196,7 +196,7 @@ function Offer({
     <View style={{ gap: spacing.layout }}>
       <View style={{ alignItems: "center", gap: spacing.sm + 2, paddingBottom: spacing.xs }}>
         <KineDisc size={96} />
-        <Overline style={{ marginTop: spacing.xs }}>KineVault Plus</Overline>
+        <Overline style={{ marginTop: spacing.xs }}>Kine Track Plus</Overline>
         <AppText
           variant="display"
           accessibilityRole="header"

@@ -36,7 +36,7 @@ export function PolicyPage({
             onPress={() => (router.canGoBack() ? router.back() : router.replace("/"))}
           />
         </View>
-        <ViewHeader overline="KineVault Track" title={title}>
+        <ViewHeader overline="Kine Track" title={title}>
           {intro}
         </ViewHeader>
         {sections.map((section) => (

@@ -6,7 +6,7 @@ Which module owns each behavior, and the rule to keep when you change it. Terms 
 
 | Module                               | Owns                                                                                                                                               |
 | ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `src/account/controller.ts`          | Session restore, sign-in, recovery, email delivery and email links. Supabase Auth and the Google browser (`openAuthSession`) are injected adapters |
+| `src/account/controller.ts`          | Session restore, sign-in, recovery and auth links. Supabase Auth and the Google browser (`openAuthSession`) are injected adapters |
 | `src/account/entry-policy.ts`        | `entryDecision`: whether a route renders, waits or redirects. Also reminder taps and where Onboarding exits                                        |
 | `src/account/management-attempts.ts` | Export and account deletion in Settings. See [account management](account-management.md)                                                           |
 | `src/navigation/track-tabs.ts`       | The tabs, the hidden Personal journal tab, Back, the Selected day and calendar, and the route requests                                             |
@@ -15,12 +15,12 @@ Which module owns each behavior, and the rule to keep when you change it. Terms 
 
 Sign-in:
 
-- Only a PKCE code completes a sign-in or email link. `parseAuthLink` (`src/account/auth-links.ts`) treats token-hash and session-token links as invalid, since they don't prove this device started the flow.
+- Only a PKCE code completes a Google sign-in link. `parseAuthLink` (`src/account/auth-links.ts`) treats token-hash and session-token links as invalid, since they don't prove this device started the flow.
 - `completeAuthLink` is the only entry point.
 - One Google browser runs at a time. On iOS no callback screen runs after Google, so the controller drops the result itself (`oauthRedirectOpensCallback: false`).
-- Signing up with an email that already has a confirmed account shows an error that says to log in. This tells anyone whether an email has an account.
-- Resend stops after three confirmation emails, sign-up included, to one address in an hour on this device. Supabase's email rate limits are the server guard.
-- An identity change clears the previous owner's feedback and recovery. Only the active email-link result survives.
+- Username sign-up maps `<username>` to a synthetic auth email (`<username>@users.kine.track`, `src/account/username.ts`), expects an immediate session (`mailer_autoconfirm: true`), and saves a preset security question + PBKDF2-SHA256 salted answer hash via the `account-recovery` Edge Function (`src/account/recovery-api.ts`). Signing up with a taken username shows an error to choose another or log in.
+- Sign-up, login and security-question password resets pass a single-use Cloudflare Turnstile token (`src/account/turnstile.tsx`, `src/account/turnstile.web.tsx`). Password resets are rate-limited per IP and per account on the server.
+- An identity change clears the previous owner's feedback and recovery. Only the active auth-link result survives.
 - Server rendering doesn't create the Supabase client or its refresh timers.
 
 Entry and deletion:
